@@ -67,9 +67,6 @@ export function AuthShell({
       >
         <div className="w-full max-w-[400px]">
           <div className="mb-6">
-            <p className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-[var(--brand-gold-ink)]">
-              Aman Sanoj Identity
-            </p>
             <h1 className="text-2xl font-semibold text-[var(--text)]">{title}</h1>
             {subtitle && (
               <p className="mt-1.5 text-sm text-[var(--muted-foreground)]">{subtitle}</p>
@@ -156,9 +153,6 @@ export function DashboardShell({
 
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 md:flex-row md:px-6 md:py-8">
         <nav aria-label="Account sections" className="w-full shrink-0 md:w-48">
-          <p className="mb-2 hidden px-3 font-mono text-[11px] font-medium uppercase tracking-wider text-[var(--brand-gold-ink)] md:block">
-            Account
-          </p>
           <ul className="flex gap-1 overflow-x-auto pb-2 md:flex-col md:pb-0">
             {navItems.map((item) => {
               const Icon = item.icon;
