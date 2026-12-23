@@ -2,6 +2,16 @@
 @import "tailwindcss";
 
 @layer base {
+  :root {
+    --brand-gold-ink: var(--secondary-800);
+    --brand-gold-surface: var(--secondary-50);
+  }
+
+  .dark {
+    --brand-gold-ink: var(--secondary);
+    --brand-gold-surface: var(--secondary-950);
+  }
+
   html {
     background-color: var(--background);
     color: var(--text);
@@ -59,6 +69,14 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+
+  :is(ul, ol) > li::marker {
+    color: var(--brand-gold-ink);
+  }
+
+  blockquote {
+    border-inline-start: 2px solid var(--secondary);
   }
 
   @media (prefers-reduced-motion: reduce) {
