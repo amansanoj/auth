@@ -6,6 +6,7 @@
     background-color: var(--background);
     color: var(--text);
     font-family: var(--font-body);
+    scrollbar-gutter: stable;
   }
 
   body {
@@ -33,14 +34,26 @@
     font-family: var(--font-mono);
   }
 
+  mark {
+    background: var(--secondary-100);
+    color: var(--secondary-900);
+    border-radius: 0.25rem;
+    padding: 0.05em 0.25em;
+  }
+
+  .dark mark {
+    background: var(--secondary-950);
+    color: var(--secondary);
+  }
+
   ::selection {
-    background-color: var(--primary-200);
-    color: var(--primary-950);
+    background: color-mix(in oklch, var(--secondary) 32%, transparent);
+    color: var(--text);
   }
 
   .dark ::selection {
-    background-color: var(--primary-800);
-    color: var(--primary-50);
+    background: color-mix(in oklch, var(--secondary) 28%, transparent);
+    color: var(--text);
   }
 
   :focus-visible {

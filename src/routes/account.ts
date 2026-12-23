@@ -15,9 +15,21 @@ import {
 import type { Env } from "../env";
 import { createAuth } from "../lib/auth";
 import { getReauthRemainingSeconds, isRecentlyAuthenticated } from "../lib/reauth";
+import { verifySameOriginCsrf } from "../lib/security";
 import { listSecurityEvents, logSecurityEvent } from "../lib/security-events";
 
 export const accountRoutes = new Hono<{ Bindings: Env }>();
+
+accountRoutes.use("*", async (c, next) => {
+  if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+    const baseOrigin = new URL(c.env.AUTH_BASE_URL ?? "https://auth.amansanoj.com").origin;
+    const csrf = verifySameOriginCsrf(c.req.raw, baseOrigin);
+    if (!csrf.valid) {
+      return c.json({ error: csrf.reason ?? "Cross-origin request rejected." }, 403);
+    }
+  }
+  return next();
+});
 
 async function requireSession(env: Env, request: Request) {
   const auth = createAuth(env, request);
@@ -309,6 +321,42 @@ accountRoutes.delete("/grants/:clientId", async (c) => {
   });
 
   return c.json({ ok: true });
+});
+
+accountRoutes.post("/reauth", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+
+  const body = (await c.req.json().catch(() => ({}))) as { password?: string };
+  if (typeof body.password !== "string" || !body.password) {
+    return c.json({ error: "Password is required for step-up verification." }, 400);
+  }
+
+  const verifyRes = await ctx.auth.api.signInEmail({
+    body: {
+      email: ctx.user.email,
+      password: body.password,
+    },
+    asResponse: true,
+  });
+
+  if (!verifyRes.ok) {
+    return c.json({ error: "Invalid password." }, 403);
+  }
+
+  const db = drizzle(c.env.DB, { schema });
+  await db
+    .update(sessionTable)
+    .set({ createdAt: new Date(), updatedAt: new Date() })
+    .where(eq(sessionTable.id, ctx.session.id));
+
+  return c.json({
+    ok: true,
+    reauth: {
+      recent: true,
+      remainingSeconds: 600,
+    },
+  });
 });
 
 accountRoutes.get("/export", async (c) => {

@@ -4,7 +4,11 @@ import { drizzle } from "drizzle-orm/d1";
 import { getPlatformProxy } from "wrangler";
 import * as schema from "../src/db/schema";
 import type { Env } from "../src/env";
-import { clearCapturedTestEmails, getCapturedTestEmails } from "../src/lib/email";
+import {
+  clearCapturedTestEmails,
+  getCapturedTestEmails,
+  sendTransactionalEmail,
+} from "../src/lib/email";
 import { createApp } from "../src/worker";
 
 function extractCookie(res: Response): string {
@@ -240,6 +244,141 @@ describe("Integration & Adversarial Security", () => {
         env,
       );
       expect(socialAttempt.ok).toBe(false);
+
+      // 11. Unknown API route returns 404 JSON, never HTML
+      const unknownApi = await app.request("http://localhost:8787/api/unknown", {}, env);
+      expect(unknownApi.status).toBe(404);
+      expect(unknownApi.headers.get("content-type")).toContain("application/json");
+
+      // 12. Tampered consent context rejected
+      const tamperedConsent = await app.request(
+        "http://localhost:8787/api/oauth/consent-context?client_id=fake&scope=admin",
+        {},
+        env,
+      );
+      expect(tamperedConsent.status).toBe(400);
+
+      // 13. Sibling subdomain & missing-Origin CSRF rejected on /api/account & /api/admin
+      const siblingCsrf = await app.request(
+        "http://localhost:8787/api/account/sessions/revoke-others",
+        {
+          method: "POST",
+          headers: {
+            cookie: ownerCookie,
+            origin: "https://parts.amansanoj.com",
+            "sec-fetch-site": "same-site",
+          },
+        },
+        env,
+      );
+      expect(siblingCsrf.status).toBe(403);
+
+      const missingOriginCsrf = await app.request(
+        "http://localhost:8787/api/admin/invitations",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: ownerCookie,
+          },
+          body: JSON.stringify({ email: "invitee@example.com" }),
+        },
+        env,
+      );
+      expect(missingOriginCsrf.status).toBe(403);
+
+      // 14. Owner bootstrap locked once admin exists
+      const policyRes = await app.request("http://localhost:8787/api/policy", {}, env);
+      expect(policyRes.status).toBe(200);
+      const policyJson = (await policyRes.json()) as { ownerBootstrapAvailable: boolean };
+      expect(policyJson.ownerBootstrapAvailable).toBe(false);
+
+      // 15. Final admin deletion blocked
+      const deleteFinalAdmin = await app.request(
+        "http://localhost:8787/api/auth/delete-user",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: ownerCookie,
+            origin: "http://localhost:8787",
+          },
+          body: JSON.stringify({ password: "correct-horse-battery-staple-99" }),
+        },
+        env,
+      );
+      expect(deleteFinalAdmin.status).toBe(400);
+
+      // 16. Concurrent invitation consumption: only 1 of 2 parallel sign-ups succeeds
+      const createInviteRes = await app.request(
+        "http://localhost:8787/api/admin/invitations",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: ownerCookie,
+            origin: "http://localhost:8787",
+          },
+          body: JSON.stringify({ email: "concurrent-invite@example.com" }),
+        },
+        env,
+      );
+      expect(createInviteRes.status).toBe(201);
+      const inviteJson = (await createInviteRes.json()) as { inviteUrl: string };
+      const inviteToken = new URL(inviteJson.inviteUrl).searchParams.get("invite") ?? "";
+      const inviteEnv: Env = { ...env, REGISTRATION_POLICY: "invite_only" };
+
+      const [r1, r2] = await Promise.all([
+        app.request(
+          "http://localhost:8787/api/auth/sign-up/email",
+          {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-invite-token": inviteToken,
+            },
+            body: JSON.stringify({
+              name: "Invitee One",
+              email: "concurrent-invite@example.com",
+              password: "correct-horse-battery-staple-99",
+            }),
+          },
+          inviteEnv,
+        ),
+        app.request(
+          "http://localhost:8787/api/auth/sign-up/email",
+          {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-invite-token": inviteToken,
+            },
+            body: JSON.stringify({
+              name: "Invitee Two",
+              email: "concurrent-invite@example.com",
+              password: "correct-horse-battery-staple-99",
+            }),
+          },
+          inviteEnv,
+        ),
+      ]);
+      const statuses = [r1.status, r2.status].sort();
+      expect(statuses).toEqual([200, 403]);
+      for (const res of [r1, r2]) {
+        if (res.status === 200) {
+          const j = (await res.json()) as { user: { id: string } };
+          createdUserIds.push(j.user.id);
+        }
+      }
+
+      // 17. Email failure fails closed in production mode
+      await expect(
+        sendTransactionalEmail(
+          { ...env, ENVIRONMENT: "production", EMAIL: undefined, RESEND_API_KEY: undefined },
+          { to: "user@example.com", subject: "Test", heading: "Test", body: "Test" },
+        ),
+      ).rejects.toThrow("No transactional email transport configured");
+
       void getCapturedTestEmails;
     } finally {
       for (const id of createdUserIds) {

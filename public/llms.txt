@@ -2,8 +2,25 @@
 
 > Independent identity and authorization infrastructure for the Aman Sanoj product ecosystem.
 
-- [Documentation](https://auth.amansanoj.com/docs): Endpoints, trust boundaries, OAuth 2.1, OIDC, and MCP authorization.
-- [Full Corpus](https://auth.amansanoj.com/llms-full.txt): Complete machine-readable integration specification.
+## Documentation
+
+- [Overview](https://auth.amansanoj.com/docs/overview.md): Purpose, design principles, and ecosystem role of Auth.
+- [Getting started](https://auth.amansanoj.com/docs/getting-started.md): Local development setup, database migrations, and owner bootstrap.
+- [Application integration](https://auth.amansanoj.com/docs/application-integration.md): Integrating first-party web apps and backends with Auth.
+- [Authentication methods](https://auth.amansanoj.com/docs/authentication-methods.md): Passkeys, email and password, TOTP MFA, and recovery codes.
+- [OAuth and OpenID Connect](https://auth.amansanoj.com/docs/oauth-oidc.md): Discovery metadata, grants, scopes, and consent verification.
+- [MCP authorization](https://auth.amansanoj.com/docs/mcp-authorization.md): Resource-bound tokens, RFC 9728 metadata, and client compatibility.
+- [Sessions and token lifecycle](https://auth.amansanoj.com/docs/sessions-and-tokens.md): Cookie attributes, refresh token rotation, and revocation semantics.
+- [Security architecture](https://auth.amansanoj.com/docs/security-architecture.md): CSRF protection, step-up authentication, headers, and rate limits.
+- [API reference](https://auth.amansanoj.com/docs/api-reference.md): Account, administrative, health, and policy endpoints.
+- [Deployment](https://auth.amansanoj.com/docs/deployment.md): Cloudflare Workers, D1 migrations, secrets, and Git integration.
+- [Backup and recovery](https://auth.amansanoj.com/docs/backup-and-recovery.md): D1 snapshots, JWKS key implications, and secret rotation.
+- [Privacy and data handling](https://auth.amansanoj.com/docs/privacy.md): Stored data, external network requests, retention, and deletion.
+- [Troubleshooting](https://auth.amansanoj.com/docs/troubleshooting.md): Common operational issues, Free-tier CPU limits, and email delivery.
+
+## Discovery & Specifications
+
+- [Full Corpus](https://auth.amansanoj.com/llms-full.txt): Complete documentation corpus.
 - [OIDC Discovery](https://auth.amansanoj.com/.well-known/openid-configuration): OpenID Connect provider metadata.
 - [OAuth AS Metadata](https://auth.amansanoj.com/.well-known/oauth-authorization-server): RFC 8414 authorization server metadata.
-- [JWKS](https://auth.amansanoj.com/api/auth/jwks): Public JSON Web Key Set for token verification.
+- [JWKS](https://auth.amansanoj.com/api/auth/jwks): Public JSON Web Key Set.

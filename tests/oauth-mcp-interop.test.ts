@@ -94,7 +94,11 @@ describe("OAuth 2.1, OIDC & Remote MCP Interoperability", () => {
         "http://localhost:8787/api/admin/clients",
         {
           method: "POST",
-          headers: { "content-type": "application/json", cookie: ownerCookie },
+          headers: {
+            "content-type": "application/json",
+            cookie: ownerCookie,
+            origin: "http://localhost:8787",
+          },
           body: JSON.stringify({
             name: "Parts MCP Test Client",
             clientType: "confidential",
@@ -156,7 +160,11 @@ describe("OAuth 2.1, OIDC & Remote MCP Interoperability", () => {
         "http://localhost:8787/api/auth/oauth2/consent",
         {
           method: "POST",
-          headers: { "content-type": "application/json", cookie: ownerCookie },
+          headers: {
+            "content-type": "application/json",
+            cookie: ownerCookie,
+            origin: "http://localhost:8787",
+          },
           body: JSON.stringify({ accept: true, oauth_query: consentUrl.search.slice(1) }),
         },
         env,
@@ -311,7 +319,10 @@ describe("OAuth 2.1, OIDC & Remote MCP Interoperability", () => {
       // 12. Revoke grant from user account -> rotated refresh token stops working
       const revokeRes = await app.request(
         `http://localhost:8787/api/account/grants/${encodeURIComponent(clientId)}`,
-        { method: "DELETE", headers: { cookie: ownerCookie } },
+        {
+          method: "DELETE",
+          headers: { cookie: ownerCookie, origin: "http://localhost:8787" },
+        },
         env,
       );
       expect(revokeRes.status).toBe(200);

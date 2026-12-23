@@ -1,7 +1,7 @@
 import { and, eq, gt, isNull } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import type * as schema from "../db/schema";
-import { invitation } from "../db/schema";
+import { invitation, user as userTable } from "../db/schema";
 import type { Env, RegistrationPolicy } from "../env";
 import { normalizeEmail, sha256Hex } from "./security";
 
@@ -17,6 +17,23 @@ export function isOwnerEmail(env: Env, email: string): boolean {
   const owner = env.OWNER_BOOTSTRAP_EMAIL ? normalizeEmail(env.OWNER_BOOTSTRAP_EMAIL) : "";
   if (!owner) return false;
   return normalizeEmail(email) === owner;
+}
+
+export async function hasExistingAdmin(db: DrizzleD1Database<typeof schema>): Promise<boolean> {
+  const [admin] = await db
+    .select({ id: userTable.id })
+    .from(userTable)
+    .where(eq(userTable.role, "admin"))
+    .limit(1);
+  return Boolean(admin);
+}
+
+export async function isOwnerBootstrapAvailable(
+  env: Env,
+  db: DrizzleD1Database<typeof schema>,
+): Promise<boolean> {
+  if (!env.OWNER_BOOTSTRAP_EMAIL?.trim()) return false;
+  return !(await hasExistingAdmin(db));
 }
 
 export function getApprovedEmails(env: Env): Set<string> {
@@ -49,8 +66,19 @@ export async function evaluateRegistration(
   const email = normalizeEmail(rawEmail);
   const policy = getRegistrationPolicy(env);
 
+  // One-time owner bootstrap: only permitted when no admin exists yet.
   if (isOwnerEmail(env, email)) {
-    return { allowed: true, role: "admin" };
+    const adminExists = await hasExistingAdmin(db);
+    if (!adminExists) {
+      return { allowed: true, role: "admin" };
+    }
+    if (policy === "owner_only") {
+      return {
+        allowed: false,
+        role: "user",
+        reason: "Owner bootstrap is already complete. Registration is closed.",
+      };
+    }
   }
 
   if (policy === "owner_only") {

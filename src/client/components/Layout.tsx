@@ -42,6 +42,12 @@ export function AuthShell({
 }) {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--background)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[var(--radius)] focus:bg-[var(--primary)] focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-[var(--primary-foreground)]"
+      >
+        Skip to content
+      </a>
       <header className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3 sm:px-6">
         <BrandMark />
         <div className="flex items-center gap-3">
@@ -54,7 +60,11 @@ export function AuthShell({
           <ThemeToggle />
         </div>
       </header>
-      <main className="flex flex-1 items-center justify-center px-4 py-10">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex flex-1 items-center justify-center px-4 py-10 outline-none"
+      >
         <div className="w-full max-w-[400px]">
           <div className="mb-6">
             <h1 className="text-2xl font-semibold text-[var(--text)]">{title}</h1>
@@ -109,6 +119,12 @@ export function DashboardShell({
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--background)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[var(--radius)] focus:bg-[var(--primary)] focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-[var(--primary-foreground)]"
+      >
+        Skip to content
+      </a>
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--background)] px-4 py-3 sm:px-6">
         <div className="flex items-center gap-4">
           <BrandMark />
@@ -161,7 +177,9 @@ export function DashboardShell({
           </ul>
         </nav>
 
-        <main className="min-w-0 flex-1">{children}</main>
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+          {children}
+        </main>
       </div>
     </div>
   );

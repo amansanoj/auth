@@ -63,5 +63,25 @@
     "ENVIRONMENT": "production",
     "AUTH_BASE_URL": "https://auth.amansanoj.com",
     "REGISTRATION_POLICY": "owner_only"
+  },
+  "env": {
+    "e2e": {
+      "routes": [],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "auth-db",
+          "database_id": "082113a4-799a-4d0a-8dba-6ece6a0f79b8",
+          "migrations_dir": "drizzle"
+        }
+      ],
+      "vars": {
+        "ENVIRONMENT": "test",
+        "AUTH_BASE_URL": "http://localhost:8799",
+        "BETTER_AUTH_SECRET": "auth-local-test-secret-at-least-32-bytes-long",
+        "REGISTRATION_POLICY": "owner_only",
+        "OWNER_BOOTSTRAP_EMAIL": "e2e-owner@example.com"
+      }
+    }
   }
 }

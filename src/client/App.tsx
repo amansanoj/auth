@@ -45,7 +45,7 @@ function RouteMetadata() {
 
   useEffect(() => {
     document.title = TITLES[pathname] ?? "Auth";
-    const isPublic = pathname === "/docs" || pathname === "/privacy";
+    const isPublic = pathname.startsWith("/docs") || pathname === "/privacy";
     let meta = document.querySelector('meta[name="robots"]');
     if (!meta) {
       meta = document.createElement("meta");
@@ -53,6 +53,10 @@ function RouteMetadata() {
       document.head.appendChild(meta);
     }
     meta.setAttribute("content", isPublic ? "index, follow" : "noindex, nofollow");
+    const main = document.getElementById("main-content");
+    if (main) {
+      main.focus({ preventScroll: true });
+    }
   }, [pathname]);
 
   return null;
@@ -116,6 +120,7 @@ export function App() {
         <Route path="/consent" element={<ConsentPage />} />
         <Route path="/error" element={<ErrorPage />} />
         <Route path="/docs" element={<DocsPage />} />
+        <Route path="/docs/:slug" element={<DocsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/*" element={<AuthenticatedApp />} />
       </Routes>

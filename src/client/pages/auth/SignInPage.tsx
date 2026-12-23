@@ -1,4 +1,4 @@
-import { Fingerprint, SignIn } from "@phosphor-icons/react";
+import { Eye, EyeSlash, Fingerprint, SignIn } from "@phosphor-icons/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
@@ -12,25 +12,30 @@ export function SignInPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [policy, setPolicy] = useState<string>("owner_only");
+  const [ownerBootstrapAvailable, setOwnerBootstrapAvailable] = useState(false);
 
-  // Preserve OAuth authorize continuation if present
+  const hasOAuthContext = searchParams.has("client_id") && searchParams.has("sig");
   const oauthQuery = searchParams.get("oauth_query");
   const redirectTarget = sanitizeInternalRedirect(searchParams.get("redirect"), "/");
 
   useEffect(() => {
     fetch("/api/policy")
-      .then((r) => r.json() as Promise<{ registrationPolicy?: string }>)
+      .then(
+        (r) =>
+          r.json() as Promise<{ registrationPolicy?: string; ownerBootstrapAvailable?: boolean }>,
+      )
       .then((d) => {
         if (d.registrationPolicy) setPolicy(d.registrationPolicy);
+        setOwnerBootstrapAvailable(Boolean(d.ownerBootstrapAvailable));
       })
       .catch(() => {});
   }, []);
 
-  // Conditional mediation (passkey autofill) when supported by browser
   useEffect(() => {
     if (
       typeof window !== "undefined" &&
@@ -48,6 +53,10 @@ export function SignInPage() {
   }, []);
 
   const finishSignIn = () => {
+    if (hasOAuthContext) {
+      window.location.href = `/api/auth/oauth2/authorize${window.location.search}`;
+      return;
+    }
     if (oauthQuery) {
       window.location.href = `/api/auth/oauth2/authorize?${oauthQuery}`;
       return;
@@ -87,7 +96,7 @@ export function SignInPage() {
       }
       const data = res.data as { twoFactorRedirect?: boolean } | null;
       if (data?.twoFactorRedirect) {
-        const nextQuery = new URLSearchParams();
+        const nextQuery = new URLSearchParams(hasOAuthContext ? window.location.search : "");
         if (oauthQuery) nextQuery.set("oauth_query", oauthQuery);
         if (redirectTarget !== "/") nextQuery.set("redirect", redirectTarget);
         const suffix = nextQuery.toString();
@@ -105,7 +114,11 @@ export function SignInPage() {
   return (
     <AuthShell title="Sign in" subtitle="Authenticate with your passkey or email credentials.">
       <div className="space-y-5">
-        {error && <Alert variant="destructive">{error}</Alert>}
+        {error && (
+          <div id="signin-error">
+            <Alert variant="destructive">{error}</Alert>
+          </div>
+        )}
 
         <Button
           type="button"
@@ -128,6 +141,8 @@ export function SignInPage() {
                 name="email"
                 autoComplete="username webauthn"
                 required
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "signin-error" : undefined}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
@@ -144,16 +159,33 @@ export function SignInPage() {
                   Forgot password
                 </Link>
               </div>
-              <Input
-                id="signin-password"
-                type="password"
-                name="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-              />
+              <div className="relative">
+                <Input
+                  id="signin-password"
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? "signin-error" : undefined}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="pr-11"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute top-1/2 right-1.5 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[var(--radius)] text-[var(--muted-foreground)] hover:text-[var(--text)]"
+                >
+                  {showPassword ? (
+                    <EyeSlash size={16} aria-hidden="true" />
+                  ) : (
+                    <Eye size={16} aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
 
             <Button
@@ -170,12 +202,16 @@ export function SignInPage() {
 
         <div className="border-t border-[var(--border)] pt-4 text-center text-xs text-[var(--muted-foreground)]">
           {policy === "owner_only" ? (
-            <span>
-              Registration is restricted.{" "}
-              <Link to="/register" className="font-medium text-[var(--primary)] hover:underline">
-                Owner bootstrap
-              </Link>
-            </span>
+            ownerBootstrapAvailable ? (
+              <span>
+                Registration is restricted.{" "}
+                <Link to="/register" className="font-medium text-[var(--primary)] hover:underline">
+                  Owner bootstrap
+                </Link>
+              </span>
+            ) : (
+              <span>Registration is restricted to the platform owner.</span>
+            )
           ) : (
             <span>
               Need an account?{" "}

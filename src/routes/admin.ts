@@ -13,10 +13,24 @@ import {
   sha256Hex,
   validateExternalMetadataUrl,
   validateOAuthRedirectUri,
+  validateResourceUri,
+  validateScopeName,
+  verifySameOriginCsrf,
 } from "../lib/security";
 import { logSecurityEvent } from "../lib/security-events";
 
 export const adminRoutes = new Hono<{ Bindings: Env }>();
+
+adminRoutes.use("*", async (c, next) => {
+  if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+    const baseOrigin = new URL(c.env.AUTH_BASE_URL ?? "https://auth.amansanoj.com").origin;
+    const csrf = verifySameOriginCsrf(c.req.raw, baseOrigin);
+    if (!csrf.valid) {
+      return c.json({ error: csrf.reason ?? "Cross-origin request rejected." }, 403);
+    }
+  }
+  return next();
+});
 
 async function requireAdmin(env: Env, request: Request, requireReauth = false) {
   const auth = createAuth(env, request);
@@ -146,6 +160,15 @@ adminRoutes.post("/clients", async (c) => {
   }
   const input = parsed.data;
 
+  for (const scope of input.scopes) {
+    if (!validateScopeName(scope)) {
+      return c.json({ error: `Invalid scope name: ${scope}` }, 400);
+    }
+  }
+  for (const resUri of input.resources ?? []) {
+    const check = validateResourceUri(resUri);
+    if (!check.valid) return c.json({ error: `Invalid resource URI: ${check.reason}` }, 400);
+  }
   for (const uri of input.redirectUris) {
     const check = validateOAuthRedirectUri(uri);
     if (!check.valid) return c.json({ error: check.reason }, 400);
@@ -189,13 +212,29 @@ adminRoutes.post("/clients", async (c) => {
   const plainSecret = created.client_secret ?? null;
   const now = new Date();
 
-  for (const resourceId of input.resources ?? []) {
-    await db.insert(oauthClientResource).values({
-      id: crypto.randomUUID(),
-      clientId,
-      resourceId,
-      createdAt: now,
-    });
+  try {
+    for (const resourceId of input.resources ?? []) {
+      await db.insert(oauthClientResource).values({
+        id: crypto.randomUUID(),
+        clientId,
+        resourceId,
+        createdAt: now,
+      });
+    }
+  } catch (err) {
+    await db
+      .delete(oauthClient)
+      .where(eq(oauthClient.clientId, clientId))
+      .catch(() => {});
+    return c.json(
+      {
+        error:
+          err instanceof Error
+            ? `Failed to link resources (ensure resource is registered first): ${err.message}`
+            : "Failed to link resources.",
+      },
+      400,
+    );
   }
 
   await logSecurityEvent(db, {
@@ -239,6 +278,25 @@ adminRoutes.patch("/clients/:clientId", async (c) => {
     for (const uri of input.redirectUris) {
       const check = validateOAuthRedirectUri(uri);
       if (!check.valid) return c.json({ error: check.reason }, 400);
+    }
+  }
+  if (input.uri) {
+    const check = validateExternalMetadataUrl(input.uri);
+    if (!check.valid && !input.uri.startsWith("http://localhost")) {
+      return c.json({ error: `Invalid application URI: ${check.reason}` }, 400);
+    }
+  }
+  if (input.scopes) {
+    for (const scope of input.scopes) {
+      if (!validateScopeName(scope)) {
+        return c.json({ error: `Invalid scope name: ${scope}` }, 400);
+      }
+    }
+  }
+  if (input.resources) {
+    for (const resUri of input.resources) {
+      const check = validateResourceUri(resUri);
+      if (!check.valid) return c.json({ error: `Invalid resource URI: ${check.reason}` }, 400);
     }
   }
 

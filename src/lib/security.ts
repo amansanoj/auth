@@ -162,8 +162,61 @@ export async function isPasswordBreached(password: string): Promise<boolean> {
     });
     if (!res.ok) return false;
     const text = await res.text();
-    return text.split("\n").some((line) => line.startsWith(`${suffix}:`));
+    return text.split("\n").some((line) => {
+      const [lineSuffix, countStr] = line.trim().split(":");
+      if (lineSuffix !== suffix) return false;
+      const count = Number.parseInt(countStr ?? "0", 10);
+      return Number.isFinite(count) && count > 0;
+    });
   } catch {
     return false;
+  }
+}
+
+/**
+ * Strict same-origin CSRF check for cookie-authenticated state-changing endpoints.
+ * Rejects missing Origin, cross-origin requests, and same-site sibling subdomains.
+ */
+export function verifySameOriginCsrf(
+  request: Request,
+  expectedOrigin: string,
+): { valid: boolean; reason?: string } {
+  const origin = request.headers.get("origin");
+  if (!origin) {
+    return { valid: false, reason: "Missing Origin header." };
+  }
+  if (origin !== expectedOrigin) {
+    return { valid: false, reason: "Origin mismatch." };
+  }
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite && fetchSite !== "same-origin") {
+    return { valid: false, reason: "Cross-site or same-site subdomain request rejected." };
+  }
+  return { valid: true };
+}
+
+export function validateScopeName(scope: string): boolean {
+  return /^[a-z0-9:_-]{1,64}$/i.test(scope);
+}
+
+export function validateResourceUri(uri: string): { valid: boolean; reason?: string } {
+  if (!uri || uri.includes("#")) {
+    return { valid: false, reason: "Resource URI must not contain fragments." };
+  }
+  try {
+    const parsed = new URL(uri);
+    if (parsed.username !== "" || parsed.password !== "") {
+      return { valid: false, reason: "Resource URI must not contain credentials." };
+    }
+    if (parsed.protocol === "https:") return { valid: true };
+    if (
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    ) {
+      return { valid: true };
+    }
+    return { valid: false, reason: "Resource URI must use HTTPS." };
+  } catch {
+    return { valid: false, reason: "Resource URI must be an absolute URL." };
   }
 }

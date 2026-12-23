@@ -1,0 +1,229 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import AxeBuilder from "@axe-core/playwright";
+import { chromium } from "playwright";
+import { getPlatformProxy } from "wrangler";
+import type { Env } from "../src/env";
+
+const PORT = 8799;
+const BASE_URL = `http://localhost:${PORT}`;
+
+async function waitForServer(url: string, timeoutMs = 20000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Server at ${url} did not become ready in ${timeoutMs}ms`);
+}
+
+async function generatePkce() {
+  const verifierBytes = new Uint8Array(32);
+  crypto.getRandomValues(verifierBytes);
+  const verifier = btoa(String.fromCharCode(...verifierBytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+  return { verifier, challenge };
+}
+
+const wranglerProc = spawn(
+  "bunx",
+  ["wrangler", "dev", "--local", "--env", "e2e", "--port", String(PORT)],
+  { stdio: "pipe" },
+);
+
+const platform = await getPlatformProxy<Env>({ configPath: "./wrangler.jsonc" });
+let ownerId = "";
+let clientId = "";
+
+const browser = await chromium.launch({ headless: true });
+
+try {
+  await waitForServer(`${BASE_URL}/health`);
+
+  // Local synthetic OAuth callback server
+  let lastCallbackUrl = "";
+  const callbackServer = Bun.serve({
+    port: 0,
+    fetch(req) {
+      lastCallbackUrl = req.url;
+      return new Response("<html><body><h1>Callback OK</h1></body></html>", {
+        headers: { "content-type": "text/html" },
+      });
+    },
+  });
+  const redirectUri = `http://localhost:${callbackServer.port}/callback`;
+
+  try {
+    // Seed owner + OAuth client via local worker API
+    const signupRes = await fetch(`${BASE_URL}/api/auth/sign-up/email`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: BASE_URL },
+      body: JSON.stringify({
+        name: "E2E Owner",
+        email: "e2e-owner@example.com",
+        password: "correct-horse-battery-staple-99",
+      }),
+    });
+    const signupBody = await signupRes.text();
+    assert.equal(signupRes.status, 200, `Owner signup failed: ${signupBody}`);
+    const signupJson = JSON.parse(signupBody) as { user: { id: string } };
+    ownerId = signupJson.user.id;
+    const ownerCookie = (signupRes.headers.get("set-cookie") ?? "").split(";")[0];
+
+    const clientRes = await fetch(`${BASE_URL}/api/admin/clients`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: ownerCookie,
+        origin: BASE_URL,
+      },
+      body: JSON.stringify({
+        name: "Parts E2E App",
+        clientType: "public",
+        redirectUris: [redirectUri],
+        scopes: ["openid", "profile", "email"],
+      }),
+    });
+    assert.equal(clientRes.status, 201, "Client creation failed");
+    const clientJson = (await clientRes.json()) as { client: { clientId: string } };
+    clientId = clientJson.client.clientId;
+
+    // 1. Responsive + Theme + Axe checks across viewports
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const consoleErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    const viewports = [320, 375, 390, 768, 1024, 1440];
+    for (const width of viewports) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const route of ["/sign-in", "/docs", "/privacy"]) {
+        await page.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle" });
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth,
+        );
+        assert.equal(overflow, false, `Horizontal overflow on ${route} at ${width}px`);
+      }
+    }
+
+    // Axe audit in Light & Dark themes
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const route of ["/sign-in", "/register", "/docs", "/privacy"]) {
+      await page.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle" });
+      for (const theme of ["Light theme", "Dark theme"]) {
+        await page.click(`button[aria-label="${theme}"]`);
+        await page.waitForTimeout(100);
+        const axe = await new AxeBuilder({ page }).analyze();
+        const serious = axe.violations.filter(
+          (v) => v.impact === "critical" || v.impact === "serious",
+        );
+        assert.equal(
+          serious.length,
+          0,
+          `Axe violations on ${route} (${theme}): ${JSON.stringify(serious.map((v) => v.id))}`,
+        );
+      }
+    }
+
+    // 2. Real browser OAuth 2.1 login + server-verified consent + PKCE exchange
+    const pkce = await generatePkce();
+    const authUrl = new URL(`${BASE_URL}/api/auth/oauth2/authorize`);
+    authUrl.searchParams.set("response_type", "code");
+    authUrl.searchParams.set("client_id", clientId);
+    authUrl.searchParams.set("redirect_uri", redirectUri);
+    authUrl.searchParams.set("scope", "openid profile email");
+    authUrl.searchParams.set("code_challenge", pkce.challenge);
+    authUrl.searchParams.set("code_challenge_method", "S256");
+    authUrl.searchParams.set("state", "e2e-state-1");
+
+    await page.goto(authUrl.toString(), { waitUntil: "networkidle" });
+    assert.ok(page.url().includes("/sign-in"), `Expected redirect to /sign-in, got ${page.url()}`);
+
+    await page.fill("#signin-email", "e2e-owner@example.com");
+    await page.fill("#signin-password", "correct-horse-battery-staple-99");
+    await page.click('button[type="submit"]');
+    await page.waitForURL((u) => u.pathname === "/consent", { timeout: 10000 });
+
+    // Verify server-verified client name is rendered on consent screen
+    await page.waitForSelector('text="Parts E2E App"');
+    const consentAxe = await new AxeBuilder({ page }).analyze();
+    assert.equal(
+      consentAxe.violations.filter((v) => v.impact === "critical" || v.impact === "serious").length,
+      0,
+      "Axe violations on /consent",
+    );
+
+    await page.click('button:has-text("Approve")');
+    await page.waitForURL((u) => u.href.startsWith(redirectUri), { timeout: 10000 });
+    const cbUrl = new URL(lastCallbackUrl);
+    const code = cbUrl.searchParams.get("code");
+    assert.ok(code, "Expected authorization code in callback");
+    assert.equal(cbUrl.searchParams.get("state"), "e2e-state-1");
+
+    const tokenRes = await fetch(`${BASE_URL}/api/auth/oauth2/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: clientId,
+        code: code as string,
+        redirect_uri: redirectUri,
+        code_verifier: pkce.verifier,
+      }).toString(),
+    });
+    assert.equal(tokenRes.status, 200, "PKCE token exchange failed");
+
+    // 3. Virtual WebAuthn passkey registration & passkey sign-in
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("WebAuthn.enable");
+    await cdp.send("WebAuthn.addVirtualAuthenticator", {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+      },
+    });
+
+    await page.goto(`${BASE_URL}/security`, { waitUntil: "networkidle" });
+    await page.fill("#passkey-name", "Virtual E2E Key");
+    await page.click('button:has-text("Add passkey")');
+    await page.waitForSelector('text="Virtual E2E Key"', { timeout: 10000 });
+
+    // Sign out and sign in using the virtual passkey
+    await page.click('button:has-text("Sign out")');
+    await page.waitForURL((u) => u.pathname === "/sign-in");
+    await page.click('button:has-text("Sign in with passkey")');
+    await page.waitForURL((u) => u.pathname === "/", { timeout: 10000 });
+
+    assert.equal(consoleErrors.length, 0, `Unexpected console errors: ${consoleErrors.join("; ")}`);
+    console.log("Browser E2E + Axe + WebAuthn Virtual Authenticator suite passed!");
+  } finally {
+    callbackServer.stop();
+  }
+} finally {
+  await browser.close();
+  if (clientId) {
+    await platform.env.DB.prepare("DELETE FROM oauth_client WHERE client_id = ?")
+      .bind(clientId)
+      .run();
+  }
+  if (ownerId) {
+    await platform.env.DB.prepare("DELETE FROM user WHERE id = ?").bind(ownerId).run();
+  }
+  await platform.dispose();
+  wranglerProc.kill();
+}

@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://auth.amansanoj.com/docs</loc>
-  </url>
-  <url>
-    <loc>https://auth.amansanoj.com/privacy</loc>
-  </url>
+  <url><loc>https://auth.amansanoj.com/docs</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/overview</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/getting-started</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/application-integration</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/authentication-methods</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/oauth-oidc</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/mcp-authorization</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/sessions-and-tokens</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/security-architecture</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/api-reference</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/deployment</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/backup-and-recovery</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/privacy</loc></url>
+  <url><loc>https://auth.amansanoj.com/docs/troubleshooting</loc></url>
+  <url><loc>https://auth.amansanoj.com/privacy</loc></url>
 </urlset>

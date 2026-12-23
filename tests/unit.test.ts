@@ -6,12 +6,16 @@ import type { Env } from "../src/env";
 import { isRecentlyAuthenticated } from "../src/lib/reauth";
 import { evaluateRegistration, getRegistrationPolicy } from "../src/lib/registration-policy";
 import {
+  isPasswordBreached,
   isSafeInternalRedirect,
   normalizeEmail,
   sanitizeInternalRedirect,
   validateExternalMetadataUrl,
   validateOAuthRedirectUri,
   validatePasswordPolicy,
+  validateResourceUri,
+  validateScopeName,
+  verifySameOriginCsrf,
 } from "../src/lib/security";
 
 describe("Unit: security & policy validators", () => {
@@ -101,5 +105,59 @@ describe("Unit: security & policy validators", () => {
     } finally {
       await platform.dispose();
     }
+  });
+
+  it("enforces strict same-origin CSRF and rejects sibling subdomains", () => {
+    const expected = "https://auth.amansanoj.com";
+    const okReq = new Request("https://auth.amansanoj.com/api/account/overview", {
+      method: "POST",
+      headers: { origin: expected, "sec-fetch-site": "same-origin" },
+    });
+    expect(verifySameOriginCsrf(okReq, expected).valid).toBe(true);
+
+    const siblingReq = new Request("https://auth.amansanoj.com/api/account/overview", {
+      method: "POST",
+      headers: { origin: "https://parts.amansanoj.com", "sec-fetch-site": "same-site" },
+    });
+    expect(verifySameOriginCsrf(siblingReq, expected).valid).toBe(false);
+
+    const missingOriginReq = new Request("https://auth.amansanoj.com/api/account/overview", {
+      method: "POST",
+    });
+    expect(verifySameOriginCsrf(missingOriginReq, expected).valid).toBe(false);
+  });
+
+  it("handles HIBP :0 padded entries without false positives", async () => {
+    const originalFetch = globalThis.fetch;
+    const password = "unique-non-breached-passphrase-2026";
+    const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(password));
+    const hex = Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase();
+    const suffix = hex.slice(5);
+
+    globalThis.fetch = (async () =>
+      new Response(`${suffix}:0\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:5\n`, {
+        status: 200,
+      })) as unknown as typeof fetch;
+
+    try {
+      expect(await isPasswordBreached(password)).toBe(false);
+
+      globalThis.fetch = (async () =>
+        new Response(`${suffix}:12\n`, { status: 200 })) as unknown as typeof fetch;
+      expect(await isPasswordBreached(password)).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("validates scope names and RFC 8707 resource URIs", () => {
+    expect(validateScopeName("inventory:read")).toBe(true);
+    expect(validateScopeName("bad scope!")).toBe(false);
+    expect(validateResourceUri("https://parts.amansanoj.com/mcp").valid).toBe(true);
+    expect(validateResourceUri("https://parts.amansanoj.com/mcp#frag").valid).toBe(false);
+    expect(validateResourceUri("http://parts.amansanoj.com/mcp").valid).toBe(false);
   });
 });

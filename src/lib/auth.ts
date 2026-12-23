@@ -7,11 +7,22 @@ import { jwt, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "../db/schema";
-import { account, passkey as passkeyTable } from "../db/schema";
+import {
+  account,
+  passkey as passkeyTable,
+  session as sessionTable,
+  user as userTable,
+} from "../db/schema";
 import type { Env } from "../env";
 import { sendTransactionalEmail } from "./email";
+import { isRecentlyAuthenticated } from "./reauth";
 import { consumeInvitation, evaluateRegistration } from "./registration-policy";
-import { isPasswordBreached, normalizeEmail, validatePasswordPolicy } from "./security";
+import {
+  isPasswordBreached,
+  normalizeEmail,
+  validatePasswordPolicy,
+  verifySameOriginCsrf,
+} from "./security";
 import { logSecurityEvent } from "./security-events";
 
 export const DEFAULT_SCOPES = [
@@ -29,6 +40,32 @@ export const DEFAULT_SCOPES = [
   "shopping:write",
 ] as const;
 
+const STEP_UP_PROTECTED_PATHS = new Set([
+  "/change-password",
+  "/change-email",
+  "/delete-user",
+  "/passkey/delete-passkey",
+  "/two-factor/enable",
+  "/two-factor/disable",
+  "/two-factor/generate-backup-codes",
+]);
+
+function extractSessionTokenFromCookie(cookieHeader: string | null): string | null {
+  if (!cookieHeader) return null;
+  for (const part of cookieHeader.split(";")) {
+    const trimmed = part.trim();
+    if (
+      trimmed.startsWith("better-auth.session_token=") ||
+      trimmed.startsWith("__Secure-better-auth.session_token=")
+    ) {
+      const raw = trimmed.slice(trimmed.indexOf("=") + 1);
+      // Better Auth signs cookie values as `<token>.<sig>`; token in DB is the part before `.`
+      return decodeURIComponent(raw).split(".")[0] ?? null;
+    }
+  }
+  return null;
+}
+
 export function createAuth(env: Env, request?: Request) {
   const baseURL = env.AUTH_BASE_URL ?? "https://auth.amansanoj.com";
   const secret = env.BETTER_AUTH_SECRET;
@@ -39,8 +76,6 @@ export function createAuth(env: Env, request?: Request) {
   const parsedBase = new URL(baseURL);
   const isSecure = parsedBase.protocol === "https:";
   const db = drizzle(env.DB, { schema });
-
-  const pendingInvitations = new Map<string, string>();
 
   const requireAdminPrivilege = ({
     user,
@@ -148,15 +183,17 @@ export function createAuth(env: Env, request?: Request) {
       deleteUser: {
         enabled: true,
         beforeDelete: async (user) => {
-          const [passkeys, accounts] = await Promise.all([
-            db
-              .select({ id: passkeyTable.id })
-              .from(passkeyTable)
-              .where(eq(passkeyTable.userId, user.id)),
-            db.select({ id: account.id }).from(account).where(eq(account.userId, user.id)),
-          ]);
-          void passkeys;
-          void accounts;
+          if ((user as { role?: string }).role === "admin") {
+            const admins = await db
+              .select({ id: userTable.id })
+              .from(userTable)
+              .where(eq(userTable.role, "admin"));
+            if (admins.length <= 1) {
+              throw new APIError("BAD_REQUEST", {
+                message: "Cannot delete the final administrator account.",
+              });
+            }
+          }
         },
       },
     },
@@ -190,7 +227,13 @@ export function createAuth(env: Env, request?: Request) {
               });
             }
             if (decision.invitationId) {
-              pendingInvitations.set(normalizeEmail(user.email), decision.invitationId);
+              // Consume atomically before user insert so concurrent requests cannot both pass.
+              const consumed = await consumeInvitation(db, decision.invitationId);
+              if (!consumed) {
+                throw new APIError("FORBIDDEN", {
+                  message: "Invalid, expired, or already used invitation.",
+                });
+              }
             }
             return {
               data: {
@@ -199,14 +242,6 @@ export function createAuth(env: Env, request?: Request) {
                 role: decision.role,
               },
             };
-          },
-          after: async (user) => {
-            const key = normalizeEmail(user.email);
-            const invitationId = pendingInvitations.get(key);
-            if (invitationId) {
-              pendingInvitations.delete(key);
-              await consumeInvitation(db, invitationId);
-            }
           },
         },
       },
@@ -226,6 +261,67 @@ export function createAuth(env: Env, request?: Request) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // Enforce same-origin CSRF on browser-originated cookie-authenticated mutations
+        if (request && request.method !== "GET" && request.method !== "HEAD") {
+          const hasOrigin = request.headers.has("origin");
+          const hasFetchSite = request.headers.has("sec-fetch-site");
+          const isOAuthProtocolEndpoint =
+            ctx.path.startsWith("/oauth2/token") ||
+            ctx.path.startsWith("/oauth2/revoke") ||
+            ctx.path.startsWith("/oauth2/introspect");
+          if (!isOAuthProtocolEndpoint && (hasOrigin || hasFetchSite)) {
+            const csrf = verifySameOriginCsrf(request, parsedBase.origin);
+            if (!csrf.valid) {
+              throw new APIError("FORBIDDEN", {
+                message: csrf.reason ?? "Cross-origin request rejected.",
+              });
+            }
+          }
+        }
+
+        // Enforce recent authentication + last-method guard on direct plugin endpoint calls
+        if (request && STEP_UP_PROTECTED_PATHS.has(ctx.path)) {
+          const token = extractSessionTokenFromCookie(request.headers.get("cookie"));
+          if (token) {
+            const [sess] = await db
+              .select({
+                id: sessionTable.id,
+                userId: sessionTable.userId,
+                createdAt: sessionTable.createdAt,
+                updatedAt: sessionTable.updatedAt,
+              })
+              .from(sessionTable)
+              .where(eq(sessionTable.token, token))
+              .limit(1);
+            if (sess && !isRecentlyAuthenticated(sess)) {
+              throw new APIError("FORBIDDEN", {
+                message: "Recent authentication required for this security operation.",
+              });
+            }
+            if (sess && ctx.path === "/passkey/delete-passkey") {
+              const [passkeys, accounts] = await Promise.all([
+                db
+                  .select({ id: passkeyTable.id })
+                  .from(passkeyTable)
+                  .where(eq(passkeyTable.userId, sess.userId)),
+                db
+                  .select({ providerId: account.providerId, password: account.password })
+                  .from(account)
+                  .where(eq(account.userId, sess.userId)),
+              ]);
+              const hasPassword = accounts.some(
+                (a) => a.providerId === "credential" && Boolean(a.password),
+              );
+              if (!hasPassword && passkeys.length <= 1) {
+                throw new APIError("BAD_REQUEST", {
+                  message:
+                    "Cannot remove your final passkey without a password credential configured.",
+                });
+              }
+            }
+          }
+        }
+
         if (ctx.path === "/sign-up/email") {
           const body = ctx.body as { email?: string } | undefined;
           if (typeof body?.email === "string") {
@@ -239,6 +335,7 @@ export function createAuth(env: Env, request?: Request) {
             }
           }
         }
+
         if (
           ctx.path === "/sign-up/email" ||
           ctx.path === "/reset-password" ||

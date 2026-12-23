@@ -10,6 +10,7 @@ export function TwoFactorPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
+  const hasOAuthContext = searchParams.has("client_id") && searchParams.has("sig");
   const oauthQuery = searchParams.get("oauth_query");
   const redirectTarget = sanitizeInternalRedirect(searchParams.get("redirect"), "/");
 
@@ -19,6 +20,10 @@ export function TwoFactorPage() {
   const [error, setError] = useState<string | null>(null);
 
   const finish = () => {
+    if (hasOAuthContext) {
+      window.location.href = `/api/auth/oauth2/authorize${window.location.search}`;
+      return;
+    }
     if (oauthQuery) {
       window.location.href = `/api/auth/oauth2/authorize?${oauthQuery}`;
       return;

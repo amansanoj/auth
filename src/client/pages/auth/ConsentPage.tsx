@@ -1,6 +1,6 @@
 import { Check, ShieldCheck, X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
 import { Alert, Badge, Button } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
@@ -44,36 +44,40 @@ const SCOPE_LABELS: Record<string, { category: "Identity" | "Application"; descr
   };
 
 export function ConsentPage() {
-  const [searchParams] = useSearchParams();
-  const clientId = searchParams.get("client_id") ?? "";
-  const scopeParam = searchParams.get("scope") ?? "";
-  const resource = searchParams.get("resource") ?? "";
-
-  const scopes = scopeParam
-    .split(" ")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
+  const location = useLocation();
   const [client, setClient] = useState<ClientInfo | null>(null);
+  const [scopes, setScopes] = useState<string[]>([]);
+  const [resources, setResources] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!clientId) {
-      setError("Missing application identifier.");
+    if (!location.search) {
+      setError("Missing signed authorization request.");
       setLoading(false);
       return;
     }
-    fetch(`/api/oauth/client-info?client_id=${encodeURIComponent(clientId)}`)
+    fetch(`/api/oauth/consent-context${location.search}`)
       .then(async (res) => {
-        if (!res.ok) throw new Error("Unknown application");
-        return res.json() as Promise<{ client: ClientInfo }>;
+        const json = (await res.json()) as {
+          error?: string;
+          client?: ClientInfo;
+          scopes?: string[];
+          resources?: string[];
+        };
+        if (!res.ok || !json.client) {
+          throw new Error(json.error ?? "Invalid or expired authorization request.");
+        }
+        setClient(json.client);
+        setScopes(json.scopes ?? []);
+        setResources(json.resources ?? []);
       })
-      .then((data) => setClient(data.client))
-      .catch(() => setError("Unable to verify the requesting application."))
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Unable to verify authorization request.");
+      })
       .finally(() => setLoading(false));
-  }, [clientId]);
+  }, [location.search]);
 
   const handleDecision = async (accept: boolean) => {
     setSubmitting(true);
@@ -103,7 +107,9 @@ export function ConsentPage() {
     >
       <div className="space-y-5">
         {loading && (
-          <p className="text-sm text-[var(--muted-foreground)]">Verifying application...</p>
+          <p className="text-sm text-[var(--muted-foreground)]">
+            Verifying authorization request...
+          </p>
         )}
         {error && <Alert variant="destructive">{error}</Alert>}
 
@@ -127,14 +133,19 @@ export function ConsentPage() {
               />
             </div>
 
-            {resource && (
+            {resources.length > 0 && (
               <div className="space-y-1">
                 <p className="text-xs font-medium text-[var(--muted-foreground)]">
                   Target resource
                 </p>
-                <p className="break-all rounded-[var(--radius)] border border-[var(--border)] bg-[var(--background)] px-3 py-2 font-mono text-xs text-[var(--text)]">
-                  {resource}
-                </p>
+                {resources.map((resUri) => (
+                  <p
+                    key={resUri}
+                    className="break-all rounded-[var(--radius)] border border-[var(--border)] bg-[var(--background)] px-3 py-2 font-mono text-xs text-[var(--text)]"
+                  >
+                    {resUri}
+                  </p>
+                ))}
               </div>
             )}
 

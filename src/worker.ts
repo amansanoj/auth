@@ -1,16 +1,20 @@
 import {
   oauthProviderAuthServerMetadata,
   oauthProviderOpenIdConfigMetadata,
+  verifyOAuthQueryParams,
 } from "@better-auth/oauth-provider";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
+import * as schema from "./db/schema";
 import { oauthClient } from "./db/schema";
 import type { Env } from "./env";
 import { createAuth } from "./lib/auth";
-import { getRegistrationPolicy } from "./lib/registration-policy";
+import { getRegistrationPolicy, isOwnerBootstrapAvailable } from "./lib/registration-policy";
 import { accountRoutes } from "./routes/account";
 import { adminRoutes } from "./routes/admin";
+
+const MAX_API_BODY_BYTES = 64 * 1024;
 
 export function createApp() {
   const app = new Hono<{ Bindings: Env }>();
@@ -29,11 +33,11 @@ export function createApp() {
       "Content-Security-Policy",
       [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline'",
+        "script-src 'self'",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com",
         "img-src 'self' data: https:",
-        "connect-src 'self'",
+        "connect-src 'self' https://fonts.googleapis.com",
         "frame-ancestors 'none'",
         "base-uri 'self'",
         "form-action 'self'",
@@ -52,8 +56,12 @@ export function createApp() {
       path.startsWith("/oauth2/") ||
       path.startsWith("/sign-in") ||
       path.startsWith("/register") ||
+      path.startsWith("/verify-email") ||
+      path.startsWith("/forgot-password") ||
+      path.startsWith("/reset-password") ||
       path.startsWith("/consent") ||
       path.startsWith("/two-factor") ||
+      path.startsWith("/error") ||
       path.startsWith("/security") ||
       path.startsWith("/sessions") ||
       path.startsWith("/applications") ||
@@ -63,30 +71,52 @@ export function createApp() {
     ) {
       c.header("Cache-Control", "no-store, no-cache, must-revalidate, private");
       c.header("Pragma", "no-cache");
+      c.header("X-Robots-Tag", "noindex, nofollow");
     }
   });
 
-  // Distributed rate limiting on sensitive auth & token routes
-  app.use("/api/auth/*", async (c, next) => {
+  // Bound request body size on /api/*
+  app.use("/api/*", async (c, next) => {
+    const contentLength = Number(c.req.header("content-length") ?? "0");
+    if (Number.isFinite(contentLength) && contentLength > MAX_API_BODY_BYTES) {
+      return c.json({ error: "Request body too large" }, 413);
+    }
+    return next();
+  });
+
+  // Distributed rate limiting on sensitive auth, token, OAuth, and admin routes
+  app.use("/api/*", async (c, next) => {
     const ip = c.req.header("cf-connecting-ip") ?? "local";
     const path = new URL(c.req.url).pathname;
 
-    if (path.includes("/oauth2/token") || path.includes("/oauth2/introspect")) {
+    if (
+      path.includes("/oauth2/token") ||
+      path.includes("/oauth2/introspect") ||
+      path.includes("/oauth2/revoke")
+    ) {
       if (c.env.TOKEN_RATE_LIMIT) {
         const { success } = await c.env.TOKEN_RATE_LIMIT.limit({ key: `token:${ip}` });
         if (!success) return c.json({ error: "rate_limit_exceeded" }, 429);
       }
     } else if (
-      c.req.method === "POST" &&
+      (c.req.method === "POST" || c.req.method === "PATCH" || c.req.method === "DELETE") &&
       (path.includes("/sign-in") ||
         path.includes("/sign-up") ||
+        path.includes("/request-password-reset") ||
         path.includes("/forget-password") ||
         path.includes("/reset-password") ||
-        path.includes("/two-factor") ||
-        path.includes("/send-verification-email"))
+        path.includes("/two-factor/") ||
+        path.includes("/passkey/") ||
+        path.includes("/send-verification-email") ||
+        path.startsWith("/api/admin/"))
     ) {
       if (c.env.AUTH_RATE_LIMIT) {
         const { success } = await c.env.AUTH_RATE_LIMIT.limit({ key: `auth:${ip}` });
+        if (!success) return c.json({ error: "Too many requests. Try again shortly." }, 429);
+      }
+    } else if (path.startsWith("/api/oauth/")) {
+      if (c.env.AUTH_RATE_LIMIT) {
+        const { success } = await c.env.AUTH_RATE_LIMIT.limit({ key: `meta:${ip}` });
         if (!success) return c.json({ error: "Too many requests. Try again shortly." }, 429);
       }
     }
@@ -101,18 +131,38 @@ export function createApp() {
     });
   });
 
-  app.get("/api/policy", (c) => {
+  app.get("/api/policy", async (c) => {
+    const db = drizzle(c.env.DB, { schema });
+    const ownerBootstrapAvailable = await isOwnerBootstrapAvailable(c.env, db);
     return c.json({
       registrationPolicy: getRegistrationPolicy(c.env),
+      ownerBootstrapAvailable,
     });
   });
 
-  // Verified OAuth client metadata for consent screen (never trust URL query params)
-  app.get("/api/oauth/client-info", async (c) => {
-    const clientId = c.req.query("client_id");
-    if (!clientId) return c.json({ error: "client_id is required" }, 400);
+  // Server-verified OAuth consent context using Better Auth's signed query verification.
+  app.get("/api/oauth/consent-context", async (c) => {
+    const secret = c.env.BETTER_AUTH_SECRET;
+    if (!secret) return c.json({ error: "Server configuration error" }, 500);
 
-    const db = drizzle(c.env.DB);
+    const url = new URL(c.req.url);
+    const rawQuery = url.search.startsWith("?") ? url.search.slice(1) : url.search;
+    if (!rawQuery) {
+      return c.json({ error: "Missing signed authorization parameters." }, 400);
+    }
+
+    const isValid = await verifyOAuthQueryParams(rawQuery, secret).catch(() => false);
+    if (!isValid) {
+      return c.json({ error: "Invalid or expired authorization request." }, 400);
+    }
+
+    const params = new URLSearchParams(rawQuery);
+    const clientId = params.get("client_id") ?? "";
+    if (!clientId) {
+      return c.json({ error: "Missing client_id in signed authorization request." }, 400);
+    }
+
+    const db = drizzle(c.env.DB, { schema });
     const [client] = await db
       .select({
         clientId: oauthClient.clientId,
@@ -126,7 +176,20 @@ export function createApp() {
       .limit(1);
 
     if (!client) return c.json({ error: "Client not found" }, 404);
-    return c.json({ client });
+
+    const scopeStr = params.get("scope") ?? "";
+    const scopes = scopeStr
+      .split(" ")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const resources = params.getAll("resource").filter(Boolean);
+
+    return c.json({
+      client,
+      scopes,
+      resources,
+    });
   });
 
   // Root-level OAuth 2.1 & OIDC discovery endpoints
@@ -154,6 +217,11 @@ export function createApp() {
     const auth = createAuth(c.env, c.req.raw);
     return auth.handler(c.req.raw);
   });
+
+  // Unknown API / OAuth / well-known routes must return 404 JSON, never SPA HTML.
+  app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
+  app.all("/.well-known/*", (c) => c.json({ error: "Not found" }, 404));
+  app.all("/oauth2/*", (c) => c.json({ error: "Not found" }, 404));
 
   // Static Assets / SPA fallback
   app.all("*", async (c) => {

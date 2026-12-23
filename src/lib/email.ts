@@ -100,7 +100,8 @@ export async function sendTransactionalEmail(env: Env, payload: EmailPayload): P
   const html = renderEmailHtml(payload);
   const text = renderEmailText(payload);
 
-  if (env.ENVIRONMENT === "test") {
+  const isProductionOrigin = (env.AUTH_BASE_URL ?? "").startsWith("https://auth.amansanoj.com");
+  if (env.ENVIRONMENT === "test" && !isProductionOrigin) {
     testEmailSink.push({ to: payload.to, from, subject: payload.subject, html, text });
     return;
   }

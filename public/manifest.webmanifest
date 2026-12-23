@@ -1,0 +1,21 @@
+{
+  "name": "Auth",
+  "short_name": "Auth",
+  "description": "Independent identity and authorization infrastructure for the Aman Sanoj product ecosystem.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafafa",
+  "theme_color": "#263450",
+  "icons": [
+    {
+      "src": "/favicon-light.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

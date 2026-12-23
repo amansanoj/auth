@@ -35,6 +35,8 @@ export function SecurityPage() {
   } | null>(null);
   const [totpVerifyCode, setTotpVerifyCode] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [regenModalOpen, setRegenModalOpen] = useState(false);
+  const [regenPassword, setRegenPassword] = useState("");
   const [disableMfaPassword, setDisableMfaPassword] = useState("");
 
   const [status, setStatus] = useState<{ type: "success" | "destructive"; text: string } | null>(
@@ -195,13 +197,13 @@ export function SecurityPage() {
     }
   };
 
-  const handleRegenerateCodes = async () => {
-    const password = window.prompt("Enter your current password to regenerate recovery codes:");
-    if (!password) return;
+  const handleRegenerateCodes = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!regenPassword) return;
     setBusy(true);
     setStatus(null);
     try {
-      const res = await authClient.twoFactor.generateBackupCodes({ password });
+      const res = await authClient.twoFactor.generateBackupCodes({ password: regenPassword });
       if (res.error || !res.data) {
         setStatus({
           type: "destructive",
@@ -210,6 +212,8 @@ export function SecurityPage() {
         return;
       }
       setRecoveryCodes(res.data.backupCodes);
+      setRegenPassword("");
+      setRegenModalOpen(false);
       setStatus({
         type: "success",
         text: "New recovery codes generated. Previous codes are now invalid.",
@@ -422,7 +426,12 @@ export function SecurityPage() {
         {twoFactorEnabled && (
           <div className="mt-4 space-y-4">
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={handleRegenerateCodes}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setRegenModalOpen(true)}
+              >
                 Regenerate recovery codes
               </Button>
             </div>
@@ -488,6 +497,35 @@ export function SecurityPage() {
           </Button>
         </form>
       </section>
+
+      <Modal
+        open={regenModalOpen}
+        onClose={() => setRegenModalOpen(false)}
+        title="Regenerate recovery codes"
+        description="Generating new recovery codes invalidates all unused previous codes."
+      >
+        <form onSubmit={handleRegenerateCodes} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="regen-codes-password">Current password</Label>
+            <Input
+              id="regen-codes-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={regenPassword}
+              onChange={(e) => setRegenPassword(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setRegenModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy}>
+              Regenerate codes
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         open={Boolean(renameTarget)}
