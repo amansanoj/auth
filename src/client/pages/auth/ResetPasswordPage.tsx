@@ -1,0 +1,91 @@
+import { Key } from "@phosphor-icons/react";
+import { type FormEvent, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { AuthShell } from "../../components/Layout";
+import { Alert, Button, Input, Label } from "../../components/ui";
+import { authClient } from "../../lib/auth-client";
+
+export function ResetPasswordPage() {
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get("token") ?? "";
+
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!token) {
+      setError("Missing password reset token.");
+      return;
+    }
+    if (password.length < 12) {
+      setError("Password must be at least 12 characters long.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await authClient.resetPassword({
+        newPassword: password,
+        token,
+      });
+      if (res.error) {
+        setError(res.error.message ?? "Reset token is invalid or expired.");
+        return;
+      }
+      setDone(true);
+    } catch {
+      setError("Unable to reset password.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell
+      title="Choose new password"
+      subtitle="Resetting your password signs out existing sessions. MFA remains active."
+    >
+      <div className="space-y-4">
+        {error && <Alert variant="destructive">{error}</Alert>}
+        {done ? (
+          <div className="space-y-4">
+            <Alert variant="success">Your password has been updated.</Alert>
+            <Link
+              to="/sign-in"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius)] bg-[var(--primary)] text-sm font-medium text-[var(--primary-foreground)] hover:opacity-90"
+            >
+              Sign in
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="reset-password" hint="12–128 characters">
+                New password
+              </Label>
+              <Input
+                id="reset-password"
+                type="password"
+                name="new-password"
+                autoComplete="new-password"
+                required
+                minLength={12}
+                maxLength={128}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter a strong passphrase"
+              />
+            </div>
+            <Button type="submit" variant="primary" className="w-full" disabled={loading}>
+              <Key size={16} aria-hidden="true" />
+              <span>{loading ? "Updating..." : "Update password"}</span>
+            </Button>
+          </form>
+        )}
+      </div>
+    </AuthShell>
+  );
+}

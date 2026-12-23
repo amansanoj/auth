@@ -1,0 +1,35 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+/sign-in
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/register
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/consent
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/two-factor
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/security
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/sessions
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/applications
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/activity
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/profile
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/admin
+  Cache-Control: no-store, no-cache, must-revalidate, private

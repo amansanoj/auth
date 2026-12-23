@@ -1,0 +1,251 @@
+import { describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { getPlatformProxy } from "wrangler";
+import * as schema from "../src/db/schema";
+import type { Env } from "../src/env";
+import { clearCapturedTestEmails, getCapturedTestEmails } from "../src/lib/email";
+import { createApp } from "../src/worker";
+
+function extractCookie(res: Response): string {
+  const raw = res.headers.get("set-cookie") ?? "";
+  return raw
+    .split(/,(?=[^;]+=[^;]+)/)
+    .map((part) => part.split(";")[0].trim())
+    .filter(Boolean)
+    .join("; ");
+}
+
+describe("Integration & Adversarial Security", () => {
+  it("enforces registration policy, security headers, MFA recovery codes, admin RBAC, and account export", async () => {
+    const platform = await getPlatformProxy<Env>({ configPath: "./wrangler.jsonc" });
+    const app = createApp();
+    const env: Env = {
+      ...platform.env,
+      AUTH_RATE_LIMIT: undefined,
+      TOKEN_RATE_LIMIT: undefined,
+      ENVIRONMENT: "test",
+      AUTH_BASE_URL: "http://localhost:8787",
+      BETTER_AUTH_SECRET: "auth-local-test-secret-at-least-32-bytes-long",
+      REGISTRATION_POLICY: "owner_only",
+      OWNER_BOOTSTRAP_EMAIL: "owner-int@example.com",
+    };
+
+    const createdUserIds: string[] = [];
+
+    try {
+      clearCapturedTestEmails();
+
+      // 1. Health & Security Headers
+      const healthRes = await app.request("http://localhost:8787/health", {}, env);
+      expect(healthRes.status).toBe(200);
+      expect(healthRes.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(healthRes.headers.get("x-frame-options")).toBe("DENY");
+      expect(healthRes.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(healthRes.headers.get("content-security-policy")).toContain("default-src 'self'");
+
+      // 2. Unapproved registration rejected under owner_only
+      const blockedSignup = await app.request(
+        "http://localhost:8787/api/auth/sign-up/email",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            name: "Attacker",
+            email: "attacker@example.com",
+            password: "correct-horse-battery-staple-99",
+          }),
+        },
+        env,
+      );
+      expect(blockedSignup.status).toBe(403);
+
+      // 3. Short password rejected
+      const weakPw = await app.request(
+        "http://localhost:8787/api/auth/sign-up/email",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            name: "Owner",
+            email: "owner-int@example.com",
+            password: "short",
+          }),
+        },
+        env,
+      );
+      expect(weakPw.status).toBe(400);
+
+      // 4. Owner registration succeeds with admin role
+      const ownerSignup = await app.request(
+        "http://localhost:8787/api/auth/sign-up/email",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            name: "Owner",
+            email: "owner-int@example.com",
+            password: "correct-horse-battery-staple-99",
+          }),
+        },
+        env,
+      );
+      expect(ownerSignup.status).toBe(200);
+      const ownerJson = (await ownerSignup.json()) as { user: { id: string; role: string } };
+      createdUserIds.push(ownerJson.user.id);
+      const ownerCookie = extractCookie(ownerSignup);
+      expect(ownerSignup.headers.get("cache-control")).toContain("no-store");
+
+      // 5. Unauthenticated /api/account/overview -> 401
+      const unauthOverview = await app.request(
+        "http://localhost:8787/api/account/overview",
+        {},
+        env,
+      );
+      expect(unauthOverview.status).toBe(401);
+
+      // 6. Owner overview & admin access
+      const overviewRes = await app.request(
+        "http://localhost:8787/api/account/overview",
+        { headers: { cookie: ownerCookie } },
+        env,
+      );
+      expect(overviewRes.status).toBe(200);
+      const overview = (await overviewRes.json()) as { user: { role: string } };
+      expect(overview.user.role).toBe("admin");
+
+      // 7. Enable 2FA & verify single-use recovery code
+      const enableMfa = await app.request(
+        "http://localhost:8787/api/auth/two-factor/enable",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: ownerCookie },
+          body: JSON.stringify({ password: "correct-horse-battery-staple-99" }),
+        },
+        env,
+      );
+      expect(enableMfa.status).toBe(200);
+      const mfaData = (await enableMfa.json()) as { backupCodes: string[] };
+      expect(mfaData.backupCodes.length).toBeGreaterThan(0);
+
+      // Mark twoFactor verified in DB for test (simulating TOTP app scan + verify)
+      const db = drizzle(platform.env.DB, { schema });
+      await db
+        .update(schema.user)
+        .set({ twoFactorEnabled: true })
+        .where(eq(schema.user.id, ownerJson.user.id));
+
+      // Sign in again -> triggers twoFactorRedirect
+      const signinMfa = await app.request(
+        "http://localhost:8787/api/auth/sign-in/email",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            email: "owner-int@example.com",
+            password: "correct-horse-battery-staple-99",
+          }),
+        },
+        env,
+      );
+      expect(signinMfa.status).toBe(200);
+      const signinMfaJson = (await signinMfa.json()) as { twoFactorRedirect?: boolean };
+      expect(signinMfaJson.twoFactorRedirect).toBe(true);
+      const mfaPendingCookie = extractCookie(signinMfa);
+
+      // Use a recovery code once -> succeeds
+      const usedCode = mfaData.backupCodes[0];
+      const verifyBackup1 = await app.request(
+        "http://localhost:8787/api/auth/two-factor/verify-backup-code",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: mfaPendingCookie },
+          body: JSON.stringify({ code: usedCode }),
+        },
+        env,
+      );
+      expect(verifyBackup1.status).toBe(200);
+
+      // Replay same recovery code -> rejected!
+      const signinMfa2 = await app.request(
+        "http://localhost:8787/api/auth/sign-in/email",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            email: "owner-int@example.com",
+            password: "correct-horse-battery-staple-99",
+          }),
+        },
+        env,
+      );
+      const mfaPendingCookie2 = extractCookie(signinMfa2);
+      const verifyBackupReplay = await app.request(
+        "http://localhost:8787/api/auth/two-factor/verify-backup-code",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: mfaPendingCookie2 },
+          body: JSON.stringify({ code: usedCode }),
+        },
+        env,
+      );
+      expect(verifyBackupReplay.ok).toBe(false);
+
+      // 8. Export data excludes secrets
+      const exportRes = await app.request(
+        "http://localhost:8787/api/account/export",
+        { headers: { cookie: ownerCookie } },
+        env,
+      );
+      expect(exportRes.status).toBe(200);
+      const exportText = await exportRes.text();
+      expect(exportText).not.toContain("correct-horse-battery-staple-99");
+      expect(exportText).not.toContain("backupCodes");
+
+      // 9. Non-admin user cannot access /api/admin/*
+      const publicEnv: Env = { ...env, REGISTRATION_POLICY: "public" };
+      const userSignup = await app.request(
+        "http://localhost:8787/api/auth/sign-up/email",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            name: "Regular User",
+            email: "regular-int@example.com",
+            password: "another-long-passphrase-1234",
+          }),
+        },
+        publicEnv,
+      );
+      expect(userSignup.status).toBe(200);
+      const userJson = (await userSignup.json()) as { user: { id: string } };
+      createdUserIds.push(userJson.user.id);
+      const userCookie = extractCookie(userSignup);
+
+      const nonAdminReq = await app.request(
+        "http://localhost:8787/api/admin/clients",
+        { headers: { cookie: userCookie } },
+        publicEnv,
+      );
+      expect(nonAdminReq.status).toBe(403);
+
+      // 10. Social providers are NOT exposed
+      const socialAttempt = await app.request(
+        "http://localhost:8787/api/auth/sign-in/social",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ provider: "google" }),
+        },
+        env,
+      );
+      expect(socialAttempt.ok).toBe(false);
+      void getCapturedTestEmails;
+    } finally {
+      for (const id of createdUserIds) {
+        await platform.env.DB.prepare("DELETE FROM user WHERE id = ?").bind(id).run();
+      }
+      await platform.dispose();
+    }
+  });
+});

@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /$
+Allow: /docs
+Allow: /privacy
+Disallow: /api/
+Disallow: /oauth2/
+Disallow: /sign-in
+Disallow: /register
+Disallow: /verify-email
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /two-factor
+Disallow: /consent
+Disallow: /error
+Disallow: /profile
+Disallow: /security
+Disallow: /sessions
+Disallow: /applications
+Disallow: /activity
+Disallow: /admin
+
+Sitemap: https://auth.amansanoj.com/sitemap.xml

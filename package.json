@@ -1,0 +1,49 @@
+{
+  "name": "auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent identity and authorization infrastructure for the Aman Sanoj product ecosystem.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "bunx wrangler dev",
+    "deploy": "bun run build && bunx wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "lint": "bunx biome check src tests",
+    "test": "bun test",
+    "db:generate": "bunx drizzle-kit generate",
+    "db:migrate:local": "echo y | WRANGLER_HIDE_BANNER=true bunx wrangler d1 migrations apply auth-db --local",
+    "db:migrate:remote": "WRANGLER_HIDE_BANNER=true bunx wrangler d1 migrations apply auth-db --remote"
+  },
+  "dependencies": {
+    "@amansanoj/brand": "^4.0.2",
+    "@better-auth/oauth-provider": "1.7.31",
+    "@better-auth/passkey": "1.7.31",
+    "@phosphor-icons/react": "^2.1.7",
+    "better-auth": "1.7.31",
+    "drizzle-orm": "^0.45.1",
+    "hono": "^4.7.10",
+    "jose": "^6.0.11",
+    "qrcode": "^1.5.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.5.3",
+    "zod": "^3.24.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@cloudflare/vite-plugin": "^1.0.8",
+    "@cloudflare/workers-types": "^4.20250428.0",
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/bun": "^1.5.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "drizzle-kit": "^0.31.1",
+    "tailwindcss": "^4.1.4",
+    "typescript": "^5.8.3",
+    "wrangler": "^4.17.0"
+  }
+}

@@ -1,0 +1,9 @@
+# Auth (https://auth.amansanoj.com)
+
+> Independent identity and authorization infrastructure for the Aman Sanoj product ecosystem.
+
+- [Documentation](https://auth.amansanoj.com/docs): Endpoints, trust boundaries, OAuth 2.1, OIDC, and MCP authorization.
+- [Full Corpus](https://auth.amansanoj.com/llms-full.txt): Complete machine-readable integration specification.
+- [OIDC Discovery](https://auth.amansanoj.com/.well-known/openid-configuration): OpenID Connect provider metadata.
+- [OAuth AS Metadata](https://auth.amansanoj.com/.well-known/oauth-authorization-server): RFC 8414 authorization server metadata.
+- [JWKS](https://auth.amansanoj.com/api/auth/jwks): Public JSON Web Key Set for token verification.

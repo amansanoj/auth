@@ -1,0 +1,373 @@
+import { and, desc, eq, ne } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { Hono } from "hono";
+import * as schema from "../db/schema";
+import {
+  account,
+  oauthAccessToken,
+  oauthClient,
+  oauthConsent,
+  oauthRefreshToken,
+  passkey as passkeyTable,
+  session as sessionTable,
+  user as userTable,
+} from "../db/schema";
+import type { Env } from "../env";
+import { createAuth } from "../lib/auth";
+import { getReauthRemainingSeconds, isRecentlyAuthenticated } from "../lib/reauth";
+import { listSecurityEvents, logSecurityEvent } from "../lib/security-events";
+
+export const accountRoutes = new Hono<{ Bindings: Env }>();
+
+async function requireSession(env: Env, request: Request) {
+  const auth = createAuth(env, request);
+  const data = await auth.api.getSession({ headers: request.headers });
+  if (!data?.user || !data?.session) {
+    return null;
+  }
+  return { auth, user: data.user, session: data.session };
+}
+
+accountRoutes.get("/overview", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+
+  const db = drizzle(c.env.DB, { schema });
+  const [passkeys, accounts, sessions, grants] = await Promise.all([
+    db
+      .select({
+        id: passkeyTable.id,
+        name: passkeyTable.name,
+        deviceType: passkeyTable.deviceType,
+        backedUp: passkeyTable.backedUp,
+        createdAt: passkeyTable.createdAt,
+      })
+      .from(passkeyTable)
+      .where(eq(passkeyTable.userId, ctx.user.id)),
+    db
+      .select({ id: account.id, providerId: account.providerId, password: account.password })
+      .from(account)
+      .where(eq(account.userId, ctx.user.id)),
+    db
+      .select({ id: sessionTable.id })
+      .from(sessionTable)
+      .where(eq(sessionTable.userId, ctx.user.id)),
+    db
+      .select({ id: oauthConsent.id })
+      .from(oauthConsent)
+      .where(eq(oauthConsent.userId, ctx.user.id)),
+  ]);
+
+  const hasPassword = accounts.some((a) => a.providerId === "credential" && Boolean(a.password));
+
+  return c.json({
+    user: {
+      id: ctx.user.id,
+      name: ctx.user.name,
+      email: ctx.user.email,
+      emailVerified: ctx.user.emailVerified,
+      role: (ctx.user as { role?: string }).role ?? "user",
+      twoFactorEnabled: Boolean((ctx.user as { twoFactorEnabled?: boolean }).twoFactorEnabled),
+      createdAt: ctx.user.createdAt,
+    },
+    methods: {
+      hasPassword,
+      passkeyCount: passkeys.length,
+      passkeys,
+      twoFactorEnabled: Boolean((ctx.user as { twoFactorEnabled?: boolean }).twoFactorEnabled),
+    },
+    counts: {
+      sessions: sessions.length,
+      applications: grants.length,
+    },
+    reauth: {
+      recent: isRecentlyAuthenticated(ctx.session),
+      remainingSeconds: getReauthRemainingSeconds(ctx.session),
+    },
+  });
+});
+
+accountRoutes.get("/activity", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+
+  const limit = Number(c.req.query("limit") ?? "50");
+  const offset = Number(c.req.query("offset") ?? "0");
+  const db = drizzle(c.env.DB, { schema });
+  const events = await listSecurityEvents(db, ctx.user.id, limit, offset);
+  return c.json({ events });
+});
+
+accountRoutes.get("/sessions", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+
+  const db = drizzle(c.env.DB, { schema });
+  const rows = await db
+    .select({
+      id: sessionTable.id,
+      createdAt: sessionTable.createdAt,
+      updatedAt: sessionTable.updatedAt,
+      expiresAt: sessionTable.expiresAt,
+      ipAddress: sessionTable.ipAddress,
+      userAgent: sessionTable.userAgent,
+    })
+    .from(sessionTable)
+    .where(eq(sessionTable.userId, ctx.user.id))
+    .orderBy(desc(sessionTable.createdAt));
+
+  return c.json({
+    sessions: rows.map((row) => ({
+      ...row,
+      isCurrent: row.id === ctx.session.id,
+    })),
+  });
+});
+
+accountRoutes.delete("/sessions/:id", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+
+  const id = c.req.param("id");
+  const db = drizzle(c.env.DB, { schema });
+  const deleted = await db
+    .delete(sessionTable)
+    .where(and(eq(sessionTable.id, id), eq(sessionTable.userId, ctx.user.id)))
+    .returning({ id: sessionTable.id });
+
+  if (deleted.length === 0) {
+    return c.json({ error: "Session not found" }, 404);
+  }
+
+  await logSecurityEvent(db, {
+    userId: ctx.user.id,
+    eventType: "session_revoked",
+    description: "Revoked active session",
+    ipAddress: c.req.header("cf-connecting-ip"),
+    userAgent: c.req.header("user-agent"),
+    metadata: { sessionId: id },
+  });
+
+  return c.json({ ok: true });
+});
+
+accountRoutes.post("/sessions/revoke-others", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+
+  const db = drizzle(c.env.DB, { schema });
+  await db
+    .delete(sessionTable)
+    .where(and(eq(sessionTable.userId, ctx.user.id), ne(sessionTable.id, ctx.session.id)));
+
+  await logSecurityEvent(db, {
+    userId: ctx.user.id,
+    eventType: "other_sessions_revoked",
+    description: "Signed out of all other sessions",
+    ipAddress: c.req.header("cf-connecting-ip"),
+    userAgent: c.req.header("user-agent"),
+  });
+
+  return c.json({ ok: true });
+});
+
+accountRoutes.post("/passkeys/:id/rename", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+  if (!isRecentlyAuthenticated(ctx.session)) {
+    return c.json({ error: "Recent authentication required", code: "REAUTH_REQUIRED" }, 403);
+  }
+
+  const body = (await c.req.json().catch(() => ({}))) as { name?: string };
+  const name = typeof body.name === "string" ? body.name.trim().slice(0, 64) : "";
+  if (!name) {
+    return c.json({ error: "Passkey name is required" }, 400);
+  }
+
+  const id = c.req.param("id");
+  const db = drizzle(c.env.DB, { schema });
+  const updated = await db
+    .update(passkeyTable)
+    .set({ name })
+    .where(and(eq(passkeyTable.id, id), eq(passkeyTable.userId, ctx.user.id)))
+    .returning({ id: passkeyTable.id, name: passkeyTable.name });
+
+  if (updated.length === 0) {
+    return c.json({ error: "Passkey not found" }, 404);
+  }
+
+  return c.json({ passkey: updated[0] });
+});
+
+accountRoutes.delete("/passkeys/:id", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+  if (!isRecentlyAuthenticated(ctx.session)) {
+    return c.json({ error: "Recent authentication required", code: "REAUTH_REQUIRED" }, 403);
+  }
+
+  const id = c.req.param("id");
+  const db = drizzle(c.env.DB, { schema });
+  const [passkeys, accounts] = await Promise.all([
+    db
+      .select({ id: passkeyTable.id, name: passkeyTable.name })
+      .from(passkeyTable)
+      .where(eq(passkeyTable.userId, ctx.user.id)),
+    db
+      .select({ providerId: account.providerId, password: account.password })
+      .from(account)
+      .where(eq(account.userId, ctx.user.id)),
+  ]);
+
+  const target = passkeys.find((p) => p.id === id);
+  if (!target) {
+    return c.json({ error: "Passkey not found" }, 404);
+  }
+
+  const hasPassword = accounts.some((a) => a.providerId === "credential" && Boolean(a.password));
+  if (!hasPassword && passkeys.length <= 1) {
+    return c.json(
+      {
+        error: "Cannot remove your final passkey without a password credential configured.",
+      },
+      400,
+    );
+  }
+
+  await db
+    .delete(passkeyTable)
+    .where(and(eq(passkeyTable.id, id), eq(passkeyTable.userId, ctx.user.id)));
+
+  await logSecurityEvent(db, {
+    userId: ctx.user.id,
+    eventType: "passkey_removed",
+    description: `Removed passkey${target.name ? ` (${target.name})` : ""}`,
+    ipAddress: c.req.header("cf-connecting-ip"),
+    userAgent: c.req.header("user-agent"),
+  });
+
+  return c.json({ ok: true });
+});
+
+accountRoutes.get("/grants", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+
+  const db = drizzle(c.env.DB, { schema });
+  const consents = await db
+    .select({
+      id: oauthConsent.id,
+      clientId: oauthConsent.clientId,
+      scopes: oauthConsent.scopes,
+      resources: oauthConsent.resources,
+      createdAt: oauthConsent.createdAt,
+      updatedAt: oauthConsent.updatedAt,
+      clientName: oauthClient.name,
+      clientUri: oauthClient.uri,
+      clientIcon: oauthClient.icon,
+    })
+    .from(oauthConsent)
+    .leftJoin(oauthClient, eq(oauthConsent.clientId, oauthClient.clientId))
+    .where(eq(oauthConsent.userId, ctx.user.id));
+
+  return c.json({ grants: consents });
+});
+
+accountRoutes.delete("/grants/:clientId", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+
+  const clientId = c.req.param("clientId");
+  const db = drizzle(c.env.DB, { schema });
+  const now = new Date();
+
+  await Promise.all([
+    db
+      .delete(oauthConsent)
+      .where(and(eq(oauthConsent.userId, ctx.user.id), eq(oauthConsent.clientId, clientId))),
+    db
+      .update(oauthRefreshToken)
+      .set({ revoked: now })
+      .where(
+        and(eq(oauthRefreshToken.userId, ctx.user.id), eq(oauthRefreshToken.clientId, clientId)),
+      ),
+    db
+      .update(oauthAccessToken)
+      .set({ revoked: now })
+      .where(
+        and(eq(oauthAccessToken.userId, ctx.user.id), eq(oauthAccessToken.clientId, clientId)),
+      ),
+  ]);
+
+  await logSecurityEvent(db, {
+    userId: ctx.user.id,
+    eventType: "oauth_consent_revoked",
+    description: `Revoked application authorization for client ${clientId}`,
+    ipAddress: c.req.header("cf-connecting-ip"),
+    userAgent: c.req.header("user-agent"),
+    metadata: { clientId },
+  });
+
+  return c.json({ ok: true });
+});
+
+accountRoutes.get("/export", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+
+  const db = drizzle(c.env.DB, { schema });
+  const [userRow] = await db
+    .select({
+      id: userTable.id,
+      name: userTable.name,
+      email: userTable.email,
+      emailVerified: userTable.emailVerified,
+      role: userTable.role,
+      twoFactorEnabled: userTable.twoFactorEnabled,
+      createdAt: userTable.createdAt,
+      updatedAt: userTable.updatedAt,
+    })
+    .from(userTable)
+    .where(eq(userTable.id, ctx.user.id))
+    .limit(1);
+
+  const [passkeys, consents, events] = await Promise.all([
+    db
+      .select({
+        id: passkeyTable.id,
+        name: passkeyTable.name,
+        deviceType: passkeyTable.deviceType,
+        backedUp: passkeyTable.backedUp,
+        createdAt: passkeyTable.createdAt,
+      })
+      .from(passkeyTable)
+      .where(eq(passkeyTable.userId, ctx.user.id)),
+    db
+      .select({
+        clientId: oauthConsent.clientId,
+        scopes: oauthConsent.scopes,
+        resources: oauthConsent.resources,
+        createdAt: oauthConsent.createdAt,
+      })
+      .from(oauthConsent)
+      .where(eq(oauthConsent.userId, ctx.user.id)),
+    listSecurityEvents(db, ctx.user.id, 100, 0),
+  ]);
+
+  await logSecurityEvent(db, {
+    userId: ctx.user.id,
+    eventType: "account_exported",
+    description: "Exported account identity data",
+    ipAddress: c.req.header("cf-connecting-ip"),
+    userAgent: c.req.header("user-agent"),
+  });
+
+  return c.json({
+    exportedAt: new Date().toISOString(),
+    issuer: c.env.AUTH_BASE_URL ?? "https://auth.amansanoj.com",
+    user: userRow,
+    passkeys,
+    connectedApplications: consents,
+    securityActivity: events,
+  });
+});

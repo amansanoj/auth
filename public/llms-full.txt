@@ -1,0 +1,20 @@
+# Auth — Complete Integration Specification
+
+Canonical Issuer: https://auth.amansanoj.com
+OIDC Discovery: https://auth.amansanoj.com/.well-known/openid-configuration
+OAuth AS Metadata: https://auth.amansanoj.com/.well-known/oauth-authorization-server
+JWKS URL: https://auth.amansanoj.com/api/auth/jwks
+Authorization Endpoint: https://auth.amansanoj.com/api/auth/oauth2/authorize
+Token Endpoint: https://auth.amansanoj.com/api/auth/oauth2/token
+UserInfo Endpoint: https://auth.amansanoj.com/api/auth/oauth2/userinfo
+Revocation Endpoint: https://auth.amansanoj.com/api/auth/oauth2/revoke
+Introspection Endpoint: https://auth.amansanoj.com/api/auth/oauth2/introspect
+End Session Endpoint: https://auth.amansanoj.com/api/auth/oauth2/endsession
+
+## Supported Standards
+- OAuth 2.1 Authorization Code flow with mandatory PKCE (S256)
+- OpenID Connect Core 1.0 (ID tokens, UserInfo, discovery, JWKS)
+- RFC 8707 Resource Indicators (resource-bound access tokens)
+- RFC 9068 JWT Profile for OAuth 2.0 Access Tokens (when resource is specified)
+- Refresh token rotation with replay detection (offline_access)
+- Passkeys / WebAuthn, TOTP MFA, Email & Password (no external social login providers)
