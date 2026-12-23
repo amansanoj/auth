@@ -5,13 +5,13 @@ description: D1 snapshots, JWKS key implications, and secret rotation.
 
 Identity database backups are sensitive and must never be stored in public repositories.
 
-## D1 Backups
+## D1 backups
 
-- Cloudflare D1 provides 7-day Time Travel recovery on the Free tier.
-- Manual encrypted off-site exports: `bunx wrangler d1 export auth-db --remote --output=backup.sql`.
+- Check the retention window for the current D1 plan before relying on Time Travel.
+- A Wrangler SQL export contains plaintext sensitive data. Export only to restricted storage, encrypt it before transfer and verify restoration in isolation.
 
-## Secret & Signing Key Recovery
+## Recover signing keys
 
 - `BETTER_AUTH_SECRET` encrypts private signing keys stored in the `jwks` table.
 - Restoring `auth-db` without the matching `BETTER_AUTH_SECRET` renders existing `jwks` private keys unreadable.
-- If `BETTER_AUTH_SECRET` is lost, clearing `jwks` forces new Ed25519 keys to be generated; previously issued JWTs become invalid once old public keys leave JWKS.
+- Preserve the existing keys. Coordinate any emergency rotation with every relying application to avoid unexpected token failures.

@@ -9,11 +9,33 @@ import { Hono } from "hono";
 import * as schema from "./db/schema";
 import { oauthClient } from "./db/schema";
 import type { Env } from "./env";
+import docsSlugs from "./generated/docs-slugs.json";
 import { createAuth } from "./lib/auth";
+import { canDeliverEmail } from "./lib/email";
 import { getOwnerBootstrapState, getRegistrationPolicy } from "./lib/registration-policy";
 import { accountRoutes } from "./routes/account";
 import { adminRoutes } from "./routes/admin";
 
+const pages = new Set([
+  "/",
+  "/profile",
+  "/security",
+  "/sessions",
+  "/applications",
+  "/activity",
+  "/admin",
+  "/sign-in",
+  "/register",
+  "/verify-email",
+  "/forgot-password",
+  "/reset-password",
+  "/consent",
+  "/two-factor",
+  "/error",
+  "/privacy",
+  "/docs",
+  ...docsSlugs.map((slug) => `/docs/${slug}`),
+]);
 const MAX_API_BODY_BYTES = 64 * 1024;
 
 export function createApp() {
@@ -21,7 +43,7 @@ export function createApp() {
 
   // Request correlation ID & strict security headers
   app.use("*", async (c, next) => {
-    const requestId = c.req.header("x-request-id") ?? crypto.randomUUID();
+    const requestId = crypto.randomUUID();
     await next();
 
     c.header("X-Request-Id", requestId);
@@ -52,6 +74,8 @@ export function createApp() {
 
     const path = url.pathname;
     if (
+      path === "/" ||
+      c.res.status >= 400 ||
       path.startsWith("/api/") ||
       path.startsWith("/oauth2/") ||
       path.startsWith("/sign-in") ||
@@ -107,6 +131,10 @@ export function createApp() {
         path.includes("/reset-password") ||
         path.includes("/two-factor/") ||
         path.includes("/passkey/") ||
+        path.includes("/change-email") ||
+        path.includes("/change-password") ||
+        path.includes("/delete-user") ||
+        path.startsWith("/api/account/") ||
         path.includes("/send-verification-email") ||
         path.startsWith("/api/admin/"))
     ) {
@@ -214,7 +242,26 @@ export function createApp() {
 
   // Better Auth catch-all
   app.all("/api/auth/*", async (c) => {
-    const auth = createAuth(c.env, c.req.raw);
+    const path = c.req.path;
+    const publicEmailRequest =
+      path === "/api/auth/request-password-reset" || path === "/api/auth/send-verification-email";
+    // Check before looking up any account or creating an unverified owner. Better Auth
+    // logs and absorbs delivery exceptions in runInBackgroundOrAwait.
+    if (
+      c.req.method === "POST" &&
+      (publicEmailRequest ||
+        path === "/api/auth/sign-up/email" ||
+        path === "/api/auth/change-email") &&
+      !canDeliverEmail(c.env)
+    ) {
+      return c.json({ message: "Email delivery is unavailable. Try again later." }, 503);
+    }
+    // Keep the transport's latency out of public recovery and resend responses.
+    const background =
+      publicEmailRequest && c.env.ENVIRONMENT === "production"
+        ? (task: Promise<unknown>) => c.executionCtx.waitUntil(task)
+        : undefined;
+    const auth = createAuth(c.env, c.req.raw, background);
     return auth.handler(c.req.raw);
   });
 
@@ -223,12 +270,23 @@ export function createApp() {
   app.all("/.well-known/*", (c) => c.json({ error: "Not found" }, 404));
   app.all("/oauth2/*", (c) => c.json({ error: "Not found" }, 404));
 
-  // Static Assets / SPA fallback
+  // Cloudflare serves matching assets first. Only known client routes get a successful shell.
   app.all("*", async (c) => {
-    if (c.env.ASSETS) {
-      return c.env.ASSETS.fetch(c.req.raw);
+    if (!c.env.ASSETS || !["GET", "HEAD"].includes(c.req.method))
+      return c.json({ error: "Not found" }, 404);
+    const path = c.req.path;
+    if (path.endsWith("/") && pages.has(path.slice(0, -1))) {
+      const url = new URL(c.req.url);
+      url.pathname = path.slice(0, -1);
+      return c.redirect(url.href, 308);
     }
-    return c.json({ error: "Not found" }, 404);
+    if (!pages.has(path) && (path.includes(".") || !c.req.header("accept")?.includes("text/html")))
+      return c.json({ error: "Not found" }, 404);
+    const shell = await c.env.ASSETS.fetch(new URL("/", c.req.url), { method: c.req.method });
+    return new Response(shell.body, {
+      headers: shell.headers,
+      status: pages.has(path) ? shell.status : 404,
+    });
   });
 
   return app;

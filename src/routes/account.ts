@@ -1,4 +1,4 @@
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, gt, ne, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import * as schema from "../db/schema";
@@ -14,6 +14,7 @@ import {
 } from "../db/schema";
 import type { Env } from "../env";
 import { createAuth } from "../lib/auth";
+import { oauthList } from "../lib/oauth-list";
 import { getReauthRemainingSeconds, isRecentlyAuthenticated } from "../lib/reauth";
 import { verifySameOriginCsrf } from "../lib/security";
 import { listSecurityEvents, logSecurityEvent } from "../lib/security-events";
@@ -63,7 +64,7 @@ accountRoutes.get("/overview", async (c) => {
     db
       .select({ id: sessionTable.id })
       .from(sessionTable)
-      .where(eq(sessionTable.userId, ctx.user.id)),
+      .where(and(eq(sessionTable.userId, ctx.user.id), gt(sessionTable.expiresAt, new Date()))),
     db
       .select({ id: oauthConsent.id })
       .from(oauthConsent)
@@ -105,6 +106,8 @@ accountRoutes.get("/activity", async (c) => {
 
   const limit = Number(c.req.query("limit") ?? "50");
   const offset = Number(c.req.query("offset") ?? "0");
+  if (!Number.isSafeInteger(limit) || limit < 1 || !Number.isSafeInteger(offset) || offset < 0)
+    return c.json({ error: "Use a positive limit and a nonnegative offset." }, 400);
   const db = drizzle(c.env.DB, { schema });
   const events = await listSecurityEvents(db, ctx.user.id, limit, offset);
   return c.json({ events });
@@ -125,7 +128,7 @@ accountRoutes.get("/sessions", async (c) => {
       userAgent: sessionTable.userAgent,
     })
     .from(sessionTable)
-    .where(eq(sessionTable.userId, ctx.user.id))
+    .where(and(eq(sessionTable.userId, ctx.user.id), gt(sessionTable.expiresAt, new Date())))
     .orderBy(desc(sessionTable.createdAt));
 
   return c.json({
@@ -246,9 +249,20 @@ accountRoutes.delete("/passkeys/:id", async (c) => {
     );
   }
 
-  await db
+  // Recheck the remaining methods in the write itself if two devices remove keys at once.
+  const removed = await db
     .delete(passkeyTable)
-    .where(and(eq(passkeyTable.id, id), eq(passkeyTable.userId, ctx.user.id)));
+    .where(
+      and(
+        eq(passkeyTable.id, id),
+        eq(passkeyTable.userId, ctx.user.id),
+        sql`(EXISTS (SELECT 1 FROM ${passkeyTable} WHERE ${passkeyTable.userId} = ${ctx.user.id} AND ${passkeyTable.id} != ${id})
+    OR EXISTS (SELECT 1 FROM ${account} WHERE ${account.userId} = ${ctx.user.id} AND ${account.providerId} = 'credential' AND length(${account.password}) > 0))`,
+      ),
+    )
+    .returning({ id: passkeyTable.id });
+  if (!removed.length)
+    return c.json({ error: "Sign-in methods changed. Refresh before removing this passkey." }, 409);
 
   await logSecurityEvent(db, {
     userId: ctx.user.id,
@@ -282,7 +296,13 @@ accountRoutes.get("/grants", async (c) => {
     .leftJoin(oauthClient, eq(oauthConsent.clientId, oauthClient.clientId))
     .where(eq(oauthConsent.userId, ctx.user.id));
 
-  return c.json({ grants: consents });
+  return c.json({
+    grants: consents.map((g) => ({
+      ...g,
+      scopes: oauthList(g.scopes),
+      resources: oauthList(g.resources),
+    })),
+  });
 });
 
 accountRoutes.delete("/grants/:clientId", async (c) => {
@@ -410,6 +430,7 @@ accountRoutes.get("/export", async (c) => {
     userAgent: c.req.header("user-agent"),
   });
 
+  c.header("Content-Disposition", 'attachment; filename="auth-account.json"');
   return c.json({
     exportedAt: new Date().toISOString(),
     issuer: c.env.AUTH_BASE_URL ?? "https://auth.amansanoj.com",

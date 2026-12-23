@@ -2,9 +2,11 @@
 
 > Discovery metadata, grants, scopes, and consent verification.
 
-Auth operates as an OAuth 2.1 and OpenID Connect Core 1.0 provider using `@better-auth/oauth-provider`.
+Use the authorization code flow with PKCE (`S256`). Generate a new verifier and state for each attempt. For OpenID Connect, request `openid` and validate the returned ID token against the expected issuer, client ID and nonce.
 
-## Canonical Endpoints
+Redirect the browser to the authorization endpoint. At your callback, verify state before exchanging the code and verifier at the token endpoint. Keep confidential client credentials on the server.
+
+## Canonical endpoints
 
 | Role | Endpoint |
 | --- | --- |
@@ -18,6 +20,6 @@ Auth operates as an OAuth 2.1 and OpenID Connect Core 1.0 provider using `@bette
 | Revocation | `https://auth.amansanoj.com/api/auth/oauth2/revoke` |
 | Introspection | `https://auth.amansanoj.com/api/auth/oauth2/introspect` |
 
-## Consent Verification
+## Consent verification
 
 The `/consent` interface retrieves client identity, scopes, and target resources from `/api/oauth/consent-context`, which verifies the HMAC signature and expiration of the signed OAuth query via `verifyOAuthQueryParams`.

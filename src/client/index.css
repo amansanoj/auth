@@ -72,3 +72,55 @@
     }
   }
 }
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+.brand-symbol {
+  width: 27px;
+  aspect-ratio: 300 / 167;
+  background: var(--primary);
+  mask: url("/favicon-light.svg") center / contain no-repeat;
+}
+
+.auth-form,
+.account-content,
+dialog {
+  overflow-wrap: anywhere;
+}
+
+.auth-form a:not(.inline-flex),
+.account-content p a,
+footer a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, currentColor 40%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.auth-form a:not(.inline-flex):hover,
+.account-content p a:hover,
+footer a:hover {
+  text-decoration-color: currentColor;
+}
+
+.account-content section + section {
+  border-top: 1px solid var(--border);
+  padding-block-start: 1.5rem;
+}
+
+body:has(dialog:modal) {
+  overflow: hidden;
+}
+button:enabled {
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+  button {
+    min-height: 44px;
+  }
+}

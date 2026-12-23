@@ -186,7 +186,7 @@ describe("Unit: security & policy validators", () => {
       actionUrl: "https://auth.amansanoj.com/verify-email?token=abc",
     });
     expect(html).toContain("#263450");
-    expect(html).toContain("#f0a133");
+    expect(html).toContain("as-email.png");
     expect(html).toContain("Verify your email");
     expect(text).toContain("Verify email: https://auth.amansanoj.com/verify-email?token=abc");
 

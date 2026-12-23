@@ -1,6 +1,7 @@
-import { useEffect } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { DashboardShell } from "./components/Layout";
+import { Suspense, lazy, useEffect, useRef } from "react";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { AuthShell, DashboardShell } from "./components/Layout";
+import { Alert, Button } from "./components/ui";
 import { authClient } from "./lib/auth-client";
 import { ConsentPage } from "./pages/auth/ConsentPage";
 import { ErrorPage } from "./pages/auth/ErrorPage";
@@ -10,15 +11,33 @@ import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
 import { SignInPage } from "./pages/auth/SignInPage";
 import { TwoFactorPage } from "./pages/auth/TwoFactorPage";
 import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
-import { ActivityPage } from "./pages/dashboard/ActivityPage";
-import { AdminPage } from "./pages/dashboard/AdminPage";
-import { ApplicationsPage } from "./pages/dashboard/ApplicationsPage";
-import { OverviewPage } from "./pages/dashboard/OverviewPage";
-import { ProfilePage } from "./pages/dashboard/ProfilePage";
-import { SecurityPage } from "./pages/dashboard/SecurityPage";
-import { SessionsPage } from "./pages/dashboard/SessionsPage";
-import { DocsPage } from "./pages/public/DocsPage";
-import { PrivacyPage } from "./pages/public/PrivacyPage";
+const ActivityPage = lazy(() =>
+  import("./pages/dashboard/ActivityPage").then((m) => ({ default: m.ActivityPage })),
+);
+const AdminPage = lazy(() =>
+  import("./pages/dashboard/AdminPage").then((m) => ({ default: m.AdminPage })),
+);
+const ApplicationsPage = lazy(() =>
+  import("./pages/dashboard/ApplicationsPage").then((m) => ({ default: m.ApplicationsPage })),
+);
+const OverviewPage = lazy(() =>
+  import("./pages/dashboard/OverviewPage").then((m) => ({ default: m.OverviewPage })),
+);
+const ProfilePage = lazy(() =>
+  import("./pages/dashboard/ProfilePage").then((m) => ({ default: m.ProfilePage })),
+);
+const SecurityPage = lazy(() =>
+  import("./pages/dashboard/SecurityPage").then((m) => ({ default: m.SecurityPage })),
+);
+const SessionsPage = lazy(() =>
+  import("./pages/dashboard/SessionsPage").then((m) => ({ default: m.SessionsPage })),
+);
+const DocsPage = lazy(() =>
+  import("./pages/public/DocsPage").then((m) => ({ default: m.DocsPage })),
+);
+const PrivacyPage = lazy(() =>
+  import("./pages/public/PrivacyPage").then((m) => ({ default: m.PrivacyPage })),
+);
 
 const TITLES: Record<string, string> = {
   "/": "Overview | Auth",
@@ -44,8 +63,9 @@ function RouteMetadata() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    document.title = TITLES[pathname] ?? "Auth";
-    const isPublic = pathname.startsWith("/docs") || pathname === "/privacy";
+    const docs = pathname === "/docs" || pathname.startsWith("/docs/");
+    if (!docs) document.title = TITLES[pathname] ?? "Page not found | Auth";
+    const isPublic = docs || pathname === "/privacy";
     let meta = document.querySelector('meta[name="robots"]');
     if (!meta) {
       meta = document.createElement("meta");
@@ -62,19 +82,60 @@ function RouteMetadata() {
   return null;
 }
 
+function AccountRoute() {
+  const { pathname } = useLocation();
+  if (!Object.hasOwn(TITLES, pathname)) {
+    return (
+      <AuthShell title="Page not found" subtitle="Check the address or choose another page.">
+        <Link to="/" className="underline">
+          Go to your account
+        </Link>
+      </AuthShell>
+    );
+  }
+  return <AuthenticatedApp />;
+}
+
 function AuthenticatedApp() {
-  const { data: sessionData, isPending, refetch } = authClient.useSession();
+  const { data: sessionData, isPending, error, refetch } = authClient.useSession();
+  const location = useLocation();
+  const wasAuthenticated = useRef(false);
+  useEffect(() => {
+    if (sessionData?.user) wasAuthenticated.current = true;
+  }, [sessionData]);
+  if (error && error.status !== 401) {
+    return (
+      <AuthShell title="Session unavailable">
+        <Alert variant="destructive">
+          We couldn’t check your session. Check your connection and try again.
+        </Alert>
+        <Button className="mt-4 w-full" onClick={() => void refetch()}>
+          Try again
+        </Button>
+      </AuthShell>
+    );
+  }
 
   if (isPending) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--background)] text-sm text-[var(--muted-foreground)]">
-        Loading session...
+        Checking your session…
       </div>
     );
   }
 
   if (!sessionData?.user) {
-    return <Navigate to="/sign-in" replace />;
+    const query = new URLSearchParams();
+    if (location.pathname !== "/" || location.search || location.hash) {
+      query.set("redirect", location.pathname + location.search + location.hash);
+    }
+    return (
+      <Navigate
+        to={{ pathname: "/sign-in", search: query.toString() }}
+        state={{ expired: wasAuthenticated.current }}
+        replace
+      />
+    );
   }
 
   const user = sessionData.user as {
@@ -109,21 +170,23 @@ function AuthenticatedApp() {
 export function App() {
   return (
     <BrowserRouter>
-      <RouteMetadata />
-      <Routes>
-        <Route path="/sign-in" element={<SignInPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/verify-email" element={<VerifyEmailPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/two-factor" element={<TwoFactorPage />} />
-        <Route path="/consent" element={<ConsentPage />} />
-        <Route path="/error" element={<ErrorPage />} />
-        <Route path="/docs" element={<DocsPage />} />
-        <Route path="/docs/:slug" element={<DocsPage />} />
-        <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/*" element={<AuthenticatedApp />} />
-      </Routes>
+      <Suspense fallback={<output className="p-6 text-sm">Loading…</output>}>
+        <RouteMetadata />
+        <Routes>
+          <Route path="/sign-in" element={<SignInPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/two-factor" element={<TwoFactorPage />} />
+          <Route path="/consent" element={<ConsentPage />} />
+          <Route path="/error" element={<ErrorPage />} />
+          <Route path="/docs" element={<DocsPage />} />
+          <Route path="/docs/:slug" element={<DocsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/*" element={<AccountRoute />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

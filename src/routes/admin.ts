@@ -6,6 +6,7 @@ import * as schema from "../db/schema";
 import { invitation, oauthClient, oauthClientResource, oauthResource } from "../db/schema";
 import type { Env } from "../env";
 import { DEFAULT_SCOPES, createAuth } from "../lib/auth";
+import { oauthList } from "../lib/oauth-list";
 import { isRecentlyAuthenticated } from "../lib/reauth";
 import { getRegistrationPolicy } from "../lib/registration-policy";
 import {
@@ -145,6 +146,8 @@ adminRoutes.get("/clients", async (c) => {
   return c.json({
     clients: clients.map((client) => ({
       ...client,
+      redirectUris: oauthList(client.redirectUris),
+      scopes: oauthList(client.scopes),
       resources: resourcesByClient.get(client.clientId) ?? [],
     })),
   });
@@ -221,17 +224,14 @@ adminRoutes.post("/clients", async (c) => {
         createdAt: now,
       });
     }
-  } catch (err) {
+  } catch {
     await db
       .delete(oauthClient)
       .where(eq(oauthClient.clientId, clientId))
       .catch(() => {});
     return c.json(
       {
-        error:
-          err instanceof Error
-            ? `Failed to link resources (ensure resource is registered first): ${err.message}`
-            : "Failed to link resources.",
+        error: "Unable to link resources. Check that each resource is registered.",
       },
       400,
     );
@@ -412,7 +412,9 @@ adminRoutes.get("/resources", async (c) => {
 
   const db = drizzle(c.env.DB, { schema });
   const resources = await db.select().from(oauthResource);
-  return c.json({ resources });
+  return c.json({
+    resources: resources.map((r) => ({ ...r, allowedScopes: oauthList(r.allowedScopes) })),
+  });
 });
 
 adminRoutes.post("/resources", async (c) => {

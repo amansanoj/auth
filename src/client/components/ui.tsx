@@ -1,9 +1,10 @@
-import { Check, Copy, WarningCircle, X } from "@phosphor-icons/react";
+import { Check, CheckCircle, Copy, Info, WarningCircle, X } from "@phosphor-icons/react";
 import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -19,9 +20,9 @@ export function Button({
   size?: "sm" | "md";
 }) {
   const base =
-    "inline-flex items-center justify-center gap-2 font-medium rounded-[var(--radius)] transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer whitespace-nowrap";
+    "inline-flex items-center justify-center gap-2 font-medium rounded-[var(--radius)] transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer text-center";
   const sizes = {
-    sm: "min-h-9 px-3 text-xs",
+    sm: "min-h-10 px-3 text-sm",
     md: "min-h-11 px-4 text-sm",
   }[size];
   const variants = {
@@ -82,12 +83,13 @@ export function Alert({
     destructive: "border-[var(--destructive)]/50 bg-[var(--muted)] text-[var(--destructive)]",
   }[variant];
 
+  const Icon = variant === "success" ? CheckCircle : variant === "info" ? Info : WarningCircle;
   return (
     <div
       role={variant === "destructive" ? "alert" : "status"}
       className={`flex items-start gap-2.5 rounded-[var(--radius)] border px-3.5 py-2.5 text-sm ${styles}`}
     >
-      <WarningCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <Icon size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
@@ -120,20 +122,27 @@ export function Badge({
 }
 
 export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
-  const [copied, setCopied] = useState(false);
+  const [feedback, setFeedback] = useState("");
 
   const onCopy = async () => {
     try {
       await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {}
+      setFeedback("Copied");
+    } catch {
+      setFeedback("Copy failed. Select the text manually.");
+    } finally {
+      setTimeout(() => setFeedback(""), 3000);
+    }
   };
 
   return (
     <Button type="button" variant="outline" size="sm" onClick={onCopy}>
-      {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-      <span>{copied ? "Copied" : label}</span>
+      {feedback === "Copied" ? (
+        <Check size={14} aria-hidden="true" />
+      ) : (
+        <Copy size={14} aria-hidden="true" />
+      )}
+      <span aria-live="polite">{feedback || label}</span>
     </Button>
   );
 }
@@ -151,57 +160,112 @@ export function Modal({
   description?: string;
   children: ReactNode;
 }) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const id = useId();
   useEffect(() => {
-    if (!open) return;
-    previousFocusRef.current = document.activeElement as HTMLElement | null;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    dialogRef.current?.focus();
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      previousFocusRef.current?.focus();
-    };
-  }, [open, onClose]);
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [open]);
 
   if (!open) return null;
-
   return (
     <dialog
-      open
-      className="fixed inset-0 z-50 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-black/50 p-4"
-      aria-modal="true"
-      aria-labelledby="modal-title"
+      ref={dialogRef}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-5 text-[var(--card-foreground)] shadow-lg backdrop:bg-black/50"
+      aria-labelledby={id}
+      aria-describedby={description ? `${id}-description` : undefined}
     >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="w-full max-w-md rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-6 text-[var(--card-foreground)] shadow-lg outline-none"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id="modal-title" className="text-lg font-semibold">
-              {title}
-            </h2>
-            {description && (
-              <p className="mt-1 text-sm text-[var(--muted-foreground)]">{description}</p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius)] text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--text)]"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 id={id} className="text-lg font-semibold">
+            {title}
+          </h2>
+          {description && (
+            <p id={`${id}-description`} className="mt-1 text-sm text-[var(--muted-foreground)]">
+              {description}
+            </p>
+          )}
         </div>
-        <div className="mt-4">{children}</div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close dialog"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-[var(--radius)] text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--text)]"
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
       </div>
+      <div className="mt-4">{children}</div>
     </dialog>
+  );
+}
+
+export function ConfirmButton({
+  action,
+  description,
+  onConfirm,
+  children,
+  ...props
+}: {
+  action: string;
+  description: string;
+  onConfirm: () => Promise<void>;
+  children: ReactNode;
+} & Omit<Parameters<typeof Button>[0], "onClick">) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      await onConfirm();
+      setOpen(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Button
+        {...props}
+        aria-haspopup="dialog"
+        onClick={() => {
+          setFailed(false);
+          setOpen(true);
+        }}
+      >
+        {children}
+      </Button>
+      <Modal
+        title={`${action}?`}
+        description={description}
+        open={open}
+        onClose={() => {
+          if (!busy) setOpen(false);
+        }}
+      >
+        {failed && (
+          <Alert variant="destructive">
+            Couldn't complete this request. Refresh to check the current state before trying again.
+          </Alert>
+        )}
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+          <Button type="button" variant="destructive" disabled={busy} onClick={confirm}>
+            {busy ? "Working…" : action}
+          </Button>
+        </div>
+      </Modal>
+    </>
   );
 }

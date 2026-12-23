@@ -5,9 +5,9 @@ import { Alert } from "../../components/ui";
 export function ErrorPage() {
   const [searchParams] = useSearchParams();
   const message =
-    searchParams.get("error_description") ??
-    searchParams.get("error") ??
-    "An authentication error occurred or your session expired.";
+    searchParams.get("error") === "access_denied"
+      ? "Access was declined. You can close this page or sign in again."
+      : "The request may have expired. Return to the application and start again.";
 
   return (
     <AuthShell title="Authentication error" subtitle="The request could not be completed.">

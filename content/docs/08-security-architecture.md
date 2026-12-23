@@ -3,7 +3,7 @@ title: Security architecture
 description: CSRF protection, step-up authentication, headers, and rate limits.
 ---
 
-Auth enforces defense-in-depth across browser requests, Better Auth plugin endpoints, and static assets.
+Auth checks browser origins, validates sessions against D1 and requires recent authentication for sensitive operations.
 
 ## Controls
 

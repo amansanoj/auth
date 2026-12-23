@@ -1,17 +1,21 @@
 # Troubleshooting
 
-> Common operational issues, Free-tier CPU limits, and email delivery.
+> Diagnose sign-in, email delivery and authorization failures.
 
-Diagnosing runtime, email, and OAuth integration issues.
+## Sign-in fails
 
-## Cloudflare Workers Free-Tier CPU (`Error 1104`)
+Check that the browser is on the configured Auth origin and accepts first-party cookies. When prompted for a second factor, use a fresh authenticator code or an unused recovery code.
 
-Cloudflare Workers Free enforces a 10ms CPU limit per invocation. While warm metadata and session checks complete well under 10ms, `scrypt` password hashing or cold isolate initialization can occasionally exceed 10ms under bursty traffic. If `1104` errors occur during password sign-in/sign-up, consider Workers Paid or passkey-first authentication.
+## Email delivery
 
-## Transactional Email Delivery
+Auth uses Cloudflare Email Sending. When the account is restricted to verified destinations, each recipient must be verified in Cloudflare before delivery. Sender verification alone does not authorize a destination.
 
-Auth sends transactional emails through Cloudflare Email Sending (`EMAIL` binding) from `Auth <auth@mail.amansanoj.com>`. On the Workers Free plan, destination addresses must be approved in Cloudflare Email Sending. If an owner account was created before email sending was verified, use `/verify-email` to resend the verification link without recreating the account.
+If a registration already exists, [request another verification email](/verify-email) after confirming delivery settings. Use the latest link and keep the account intact.
 
-## Invalid Consent Request
+## Worker CPU limits
 
-If `/consent` reports an invalid or expired authorization request, restart the OAuth flow from the relying application so Auth issues a fresh signed query.
+Check the Worker invocation outcome and CPU metrics for the failing request. Password hashing can be expensive. Compare measured usage with the current plan limit before considering an upgrade. Keep password protection enabled.
+
+## Invalid consent request
+
+Restart authorization from the relying application to obtain a fresh signed query. Check the registered redirect URI and resource if the issue persists.

@@ -1,6 +1,6 @@
 import { Devices, SignOut, Trash } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button } from "../../components/ui";
+import { Alert, Badge, Button, ConfirmButton } from "../../components/ui";
 
 interface SessionItem {
   id: string;
@@ -11,6 +11,21 @@ interface SessionItem {
   isCurrent: boolean;
 }
 
+function describeDevice(agent: string | null) {
+  if (!agent) return "Unknown device";
+  const browser = /Edg/.test(agent)
+    ? "Edge"
+    : /Firefox|FxiOS/.test(agent)
+      ? "Firefox"
+      : /Chrome|CriOS/.test(agent)
+        ? "Chrome"
+        : /Safari/.test(agent)
+          ? "Safari"
+          : "Browser";
+  const system = agent.match(/iPhone|iPad|Android|Windows|Mac OS|Linux/)?.[0];
+  return system ? `${browser} on ${system}` : browser;
+}
+
 export function SessionsPage() {
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -18,6 +33,7 @@ export function SessionsPage() {
 
   const loadSessions = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await fetch("/api/account/sessions");
       if (!res.ok) throw new Error();
@@ -35,12 +51,14 @@ export function SessionsPage() {
   }, [loadSessions]);
 
   const revokeSession = async (id: string) => {
-    await fetch(`/api/account/sessions/${id}`, { method: "DELETE" });
+    const response = await fetch(`/api/account/sessions/${id}`, { method: "DELETE" });
+    if (!response.ok) throw new Error();
     await loadSessions();
   };
 
   const revokeOthers = async () => {
-    await fetch("/api/account/sessions/revoke-others", { method: "POST" });
+    const response = await fetch("/api/account/sessions/revoke-others", { method: "POST" });
+    if (!response.ok) throw new Error();
     await loadSessions();
   };
 
@@ -48,25 +66,33 @@ export function SessionsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[var(--text)]">Sessions</h1>
+          <h1 className="text-3xl font-bold text-[var(--text)]">Sessions</h1>
           <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-            Active Auth sessions. Revoking a session does not automatically log out independent
-            relying application sessions.
+            Signing out here does not end sessions in connected applications.
           </p>
         </div>
         {sessions.length > 1 && (
-          <Button type="button" variant="outline" size="sm" onClick={revokeOthers}>
+          <ConfirmButton
+            type="button"
+            variant="outline"
+            size="sm"
+            action="Sign out other sessions"
+            description={
+              "Only this Auth session will remain signed in. Connected applications manage their own sessions."
+            }
+            onConfirm={revokeOthers}
+          >
             <SignOut size={14} aria-hidden="true" />
             <span>Sign out other sessions</span>
-          </Button>
+          </ConfirmButton>
         )}
       </div>
 
       {error && <Alert variant="destructive">{error}</Alert>}
       {loading ? (
-        <p className="text-sm text-[var(--muted-foreground)]">Loading sessions...</p>
+        <p className="text-sm text-[var(--muted-foreground)]">Loading sessions…</p>
       ) : (
-        <ul className="divide-y divide-[var(--border)] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)]">
+        <ul className="divide-y divide-[var(--border)]">
           {sessions.map((s) => (
             <li key={s.id} className="flex flex-wrap items-start justify-between gap-4 p-4">
               <div className="flex items-start gap-3">
@@ -78,21 +104,29 @@ export function SessionsPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-[var(--text)]">
-                      {s.userAgent ? s.userAgent.slice(0, 72) : "Browser session"}
+                      {describeDevice(s.userAgent)}
                     </span>
                     {s.isCurrent && <Badge variant="primary">Current</Badge>}
                   </div>
                   <p className="mt-1 font-mono text-xs text-[var(--muted-foreground)]">
                     {s.ipAddress ?? "IP unavailable"} · Created{" "}
-                    {new Date(s.createdAt).toLocaleString()}
+                    {new Date(s.createdAt).toLocaleString()} · Expires{" "}
+                    {new Date(s.expiresAt).toLocaleString()}
                   </p>
                 </div>
               </div>
               {!s.isCurrent && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => revokeSession(s.id)}>
+                <ConfirmButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  action="Sign out this device"
+                  description={"This browser will need to sign in again to access Auth."}
+                  onConfirm={() => revokeSession(s.id)}
+                >
                   <Trash size={14} aria-hidden="true" />
                   <span>Revoke</span>
-                </Button>
+                </ConfirmButton>
               )}
             </li>
           ))}

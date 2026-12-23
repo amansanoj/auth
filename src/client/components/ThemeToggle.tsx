@@ -3,13 +3,6 @@ import { useEffect, useState } from "react";
 
 type ThemeMode = "system" | "light" | "dark";
 
-function applyThemeMode(mode: ThemeMode) {
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const isDark = mode === "dark" || (mode === "system" && prefersDark);
-  document.documentElement.classList.toggle("dark", isDark);
-  document.documentElement.style.colorScheme = isDark ? "dark" : "light";
-}
-
 export function ThemeToggle() {
   const [mode, setMode] = useState<ThemeMode>(() => {
     try {
@@ -20,20 +13,22 @@ export function ThemeToggle() {
   });
 
   useEffect(() => {
-    applyThemeMode(mode);
-    try {
-      localStorage.setItem("theme", mode);
-    } catch {}
-  }, [mode]);
-
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      if (mode === "system") applyThemeMode("system");
+    const sync = (event: StorageEvent) => {
+      if (event.key && event.key !== "theme") return;
+      const next = event.newValue;
+      setMode(next === "light" || next === "dark" ? next : "system");
     };
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, [mode]);
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+
+  const choose = (next: ThemeMode) => {
+    setMode(next);
+    try {
+      localStorage.setItem("theme", next);
+    } catch {}
+    window.dispatchEvent(new CustomEvent("auth-theme", { detail: next }));
+  };
 
   const options: Array<{ value: ThemeMode; label: string; icon: typeof Sun }> = [
     { value: "system", label: "System theme", icon: Desktop },
@@ -53,11 +48,11 @@ export function ThemeToggle() {
           <button
             key={opt.value}
             type="button"
-            onClick={() => setMode(opt.value)}
+            onClick={() => choose(opt.value)}
             aria-label={opt.label}
             aria-pressed={active}
             title={opt.label}
-            className={`inline-flex h-7 w-7 items-center justify-center rounded-[calc(var(--radius)-2px)] transition-colors ${
+            className={`inline-flex size-8 items-center justify-center rounded-[calc(var(--radius)-2px)] transition-colors ${
               active
                 ? "bg-[var(--background)] text-[var(--primary)] shadow-xs"
                 : "text-[var(--muted-foreground)] hover:text-[var(--text)]"

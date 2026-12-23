@@ -4,6 +4,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "playwright";
 import { getPlatformProxy } from "wrangler";
 import type { Env } from "../src/env";
+import { checkDocs } from "./docs-browser";
+
+import { checkMfa, checkPasswordSignIn } from "./signin-browser";
 
 const PORT = 8799;
 const BASE_URL = `http://localhost:${PORT}`;
@@ -98,6 +101,9 @@ try {
     const clientJson = (await clientRes.json()) as { client: { clientId: string } };
     clientId = clientJson.client.clientId;
 
+    await checkPasswordSignIn(browser, BASE_URL);
+    await checkDocs(BASE_URL);
+
     // 1. Responsive + Theme + Axe checks across viewports
     const context = await browser.newContext();
     const page = await context.newPage();
@@ -188,7 +194,7 @@ try {
     // 3. Virtual WebAuthn passkey registration & passkey sign-in
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("WebAuthn.enable");
-    await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
       options: {
         protocol: "ctap2",
         transport: "internal",
@@ -206,9 +212,36 @@ try {
     // Sign out and sign in using the virtual passkey
     await page.click('button:has-text("Sign out")');
     await page.waitForURL((u) => u.pathname === "/sign-in");
+    let passkeyPosts = 0;
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        request.url() === `${BASE_URL}/api/auth/passkey/verify-authentication`
+      )
+        passkeyPosts++;
+    });
     await page.click('button:has-text("Sign in with passkey")');
     await page.waitForURL((u) => u.pathname === "/", { timeout: 10000 });
 
+    await page.getByRole("navigation", { name: "Account sections" }).waitFor();
+    assert.equal(passkeyPosts, 1);
+    // The virtual device auto-approves all autofill requests. Disconnect it
+    // before choosing a password on this same account.
+    await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
+    await page.goto(`${BASE_URL}/admin`);
+    await page.getByText("Parts MCP", { exact: true }).waitFor();
+    await page.getByText("Parts E2E App", { exact: true }).waitFor();
+    await page.goto(`${BASE_URL}/applications`);
+    await page.getByText("Parts E2E App", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Revoke", exact: true }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await page.goto(`${BASE_URL}/security`);
+    await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove passkey" }).click();
+    await page.getByText("Passkey removed.", { exact: true }).waitFor();
+    await checkMfa(page, BASE_URL);
     assert.equal(consoleErrors.length, 0, `Unexpected console errors: ${consoleErrors.join("; ")}`);
     console.log("Browser E2E + Axe + WebAuthn Virtual Authenticator suite passed!");
   } finally {

@@ -1,0 +1,15 @@
+[
+  "overview",
+  "getting-started",
+  "authentication-methods",
+  "sessions-and-tokens",
+  "application-integration",
+  "oauth-oidc",
+  "mcp-authorization",
+  "security-architecture",
+  "api-reference",
+  "deployment",
+  "backup-and-recovery",
+  "privacy",
+  "troubleshooting"
+]

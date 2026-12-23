@@ -1,27 +1,32 @@
 [
   {
+    "filename": "01-overview.md",
+    "url": "/docs",
+    "section": "Introduction",
     "slug": "overview",
     "title": "Overview",
-    "description": "Purpose, design principles, and ecosystem role of Auth.",
-    "body": "Auth (`https://auth.amansanoj.com`) is the centralized, independent identity and authorization platform for the Aman Sanoj product ecosystem.\n\n## Purpose\n\nUsers own their identities directly inside Auth without relying on external social identity providers (Google, GitHub, Apple, Microsoft, or Discord). Auth acts as the single identity provider and OAuth 2.1 / OpenID Connect authorization server for relying applications such as Parts (`https://parts.amansanoj.com`).\n\n## Core Principles\n\n- **Independence:** Zero external social login providers or third-party identity SaaS dependencies.\n- **Strict isolation:** Host-only session cookies on `auth.amansanoj.com` are never shared across `*.amansanoj.com` subdomains.\n- **Standards compliance:** OAuth 2.1 (Authorization Code + mandatory PKCE `S256`), OpenID Connect Core 1.0, RFC 8707 resource indicators, RFC 9068 JWT access tokens, and WebAuthn passkeys.\n- **Minimal recurring cost:** Serverless execution on Cloudflare Workers and D1.",
+    "description": "One account for Aman Sanoj applications.",
+    "body": "Auth (`https://auth.amansanoj.com`) is the centralized, independent identity and authorization platform for the Aman Sanoj product ecosystem.\n\n## Find your starting point\n\n- [Sign in](/sign-in) to manage your profile, passkeys and sessions.\n- [Secure your account](/docs/authentication-methods) with a passkey or authenticator.\n- [Run Auth locally](/docs/getting-started) to develop and test changes.\n- [Integrate an application](/docs/application-integration) using OAuth and OpenID Connect.\n\n## How sign-in works\n\nAuth verifies your credentials directly. Applications redirect you here to sign in and approve access. You never need to enter your Auth password in a relying application.\n\n- **Strict isolation:** Host-only session cookies on `auth.amansanoj.com` are never shared across `*.amansanoj.com` subdomains.\n- **Protocols:** OAuth 2.1 (Authorization Code + mandatory PKCE `S256`), OpenID Connect Core 1.0, RFC 8707 resource indicators, RFC 9068 JWT access tokens, and WebAuthn passkeys.",
     "headings": [
       {
         "level": 2,
-        "text": "Purpose",
-        "id": "purpose"
+        "text": "Find your starting point",
+        "id": "find-your-starting-point"
       },
       {
         "level": 2,
-        "text": "Core Principles",
-        "id": "core-principles"
+        "text": "How sign-in works",
+        "id": "how-sign-in-works"
       }
     ]
   },
   {
+    "filename": "02-getting-started.md",
+    "url": "/docs/getting-started",
     "slug": "getting-started",
     "title": "Getting started",
     "description": "Local development setup, database migrations, and owner bootstrap.",
-    "body": "Run Auth locally using Bun, Wrangler, and local Cloudflare D1.\n\n## Prerequisites\n\n- Bun `1.5.0` or compatible\n- Cloudflare account (only required for remote deployment)\n\n## Local Setup\n\n```bash\nbun install\ncp .env.example .dev.vars\nbun run db:migrate:local\nbun run dev\n```\n\n## Owner Bootstrap\n\nProduction defaults to `REGISTRATION_POLICY=owner_only`. Set `OWNER_BOOTSTRAP_EMAIL` as a Cloudflare Worker secret before registering the initial owner account. Once an `admin` user exists in D1, owner bootstrap automatically locks and cannot be replayed.",
+    "body": "Run Auth locally using Bun, Wrangler, and local Cloudflare D1.\n\n## Prerequisites\n\n- Bun `1.5.0` or compatible\n- Cloudflare account (only required for remote deployment)\n\n## Local setup\n\n```bash\nbun install --frozen-lockfile\ntest -e .dev.vars || cp .env.example .dev.vars\nbun run db:migrate:local\nbun run build\nbunx wrangler dev --local --port 8787\n```\n\nUse `http://localhost:8787` for sign-in. Check `/health` and `/api/policy` before registering. For client development, run `bun run dev` in a second terminal. Vite proxies API traffic to the Worker. Keep authentication on the configured origin to satisfy origin checks.\n\n> Keep local credentials in the ignored `.dev.vars` file. Use an isolated database for tests that register an initial owner.\n\n## Owner bootstrap\n\nProduction defaults to `REGISTRATION_POLICY=owner_only`. Set `OWNER_BOOTSTRAP_EMAIL` as a Cloudflare Worker secret before registering the initial owner account. Once an `admin` user exists in D1, owner bootstrap automatically locks and cannot be replayed.",
     "headings": [
       {
         "level": 2,
@@ -30,116 +35,131 @@
       },
       {
         "level": 2,
-        "text": "Local Setup",
+        "text": "Local setup",
         "id": "local-setup"
       },
       {
         "level": 2,
-        "text": "Owner Bootstrap",
+        "text": "Owner bootstrap",
         "id": "owner-bootstrap"
       }
     ]
   },
   {
-    "slug": "application-integration",
-    "title": "Application integration",
-    "description": "Integrating first-party web apps and backends with Auth.",
-    "body": "Relying applications authenticate users via OAuth 2.1 Authorization Code + PKCE (`S256`) and establish their own independent server-side session cookies.\n\n## Registration Contract\n\n1. Register the application in `https://auth.amansanoj.com/admin` as a **Confidential** client (for server-side web apps) or **Public** client (for SPAs/CLIs).\n2. Provide exact HTTPS `redirect_uris` (no wildcards or fragments).\n3. Map the returned `sub` claim (opaque Auth user ID) as the user's immutable primary key in your application—never use `email` as a permanent identifier.\n\n## Token Validation (Hono / Cloudflare Worker)\n\n```ts\nimport { createRemoteJWKSet, jwtVerify } from \"jose\";\n\nconst JWKS = createRemoteJWKSet(new URL(\"https://auth.amansanoj.com/api/auth/jwks\"));\n\nexport async function verifyAccessToken(token: string, expectedAudience: string) {\n  const { payload } = await jwtVerify(token, JWKS, {\n    issuer: \"https://auth.amansanoj.com\",\n    audience: expectedAudience,\n  });\n  return payload;\n}\n```",
+    "filename": "03-authentication-methods.md",
+    "url": "/docs/authentication-methods",
+    "section": "Account security",
+    "slug": "authentication-methods",
+    "title": "Authentication methods",
+    "description": "Passkeys, email and password, TOTP MFA, and recovery codes.",
+    "body": "Auth supports phishing-resistant passkeys and credential-based authentication with TOTP MFA.\n\n## Passkeys and security keys\n\nOpen [Security](/security), name the device and choose **Add passkey**. Complete the prompt on your device. Keep another way to sign in before removing an old passkey.\n\n- Scoped strictly to `rpID: \"auth.amansanoj.com\"` in production.\n- Supports conditional mediation (browser autofill), multiple passkeys per account, labeling, and removal with last-method protection.\n\n## Email and password\n\n- Passphrases between 12 and 128 characters (no arbitrary character-class rules).\n- Privacy-preserving HaveIBeenPwned k-anonymity check (5-char SHA-1 prefix; ignores `:0` padded entries).\n- Email verification required before sign-in in production.\n\n## Two-factor authentication and recovery codes\n\nScan the QR code in your authenticator app or enter the setup key manually. Confirm with a current code and save your recovery codes offline. Treat each code like a password.\n\nEach recovery code works once. A password reset revokes active sessions and leaves two-factor authentication enabled.",
     "headings": [
       {
         "level": 2,
-        "text": "Registration Contract",
+        "text": "Passkeys and security keys",
+        "id": "passkeys-and-security-keys"
+      },
+      {
+        "level": 2,
+        "text": "Email and password",
+        "id": "email-and-password"
+      },
+      {
+        "level": 2,
+        "text": "Two-factor authentication and recovery codes",
+        "id": "two-factor-authentication-and-recovery-codes"
+      }
+    ]
+  },
+  {
+    "filename": "04-sessions-and-tokens.md",
+    "url": "/docs/sessions-and-tokens",
+    "slug": "sessions-and-tokens",
+    "title": "Sessions and token lifecycle",
+    "description": "Cookie attributes, refresh token rotation, and revocation semantics.",
+    "body": "Review [Sessions](/sessions) to sign out a lost device. Review [Applications](/applications) to disconnect an integration. These actions affect different credentials.\n\n## Session cookies\n\n- **Scope:** Host-only on `auth.amansanoj.com` (no `Domain` attribute).\n- **Attributes:** `HttpOnly`, `Secure` (HTTPS), `SameSite=Lax`, `Path=/`.\n- **Expiry:** 7 days (`updateAge: 1 day`), with database-backed validation (`cookieCache` disabled) for immediate session revocation.\n\n## Revocation behavior\n\n- **Session termination:** Immediately invalidates the Auth session cookie in D1. Relying application sessions remain independent until their own expiry.\n- **Application disconnection:** Deletes `oauth_consent` and revokes `oauth_refresh_token` and `oauth_access_token` rows in D1.\n- **Self-contained JWTs:** Offline resource servers validating JWTs via JWKS accept a token until its `exp` expires unless they additionally call `/api/auth/oauth2/introspect`.\n- **Refresh token reuse:** `refreshTokenReuseInterval: 0` treats any reuse of a rotated refresh token as replay.",
+    "headings": [
+      {
+        "level": 2,
+        "text": "Session cookies",
+        "id": "session-cookies"
+      },
+      {
+        "level": 2,
+        "text": "Revocation behavior",
+        "id": "revocation-behavior"
+      }
+    ]
+  },
+  {
+    "filename": "05-application-integration.md",
+    "url": "/docs/application-integration",
+    "section": "Integrations",
+    "slug": "application-integration",
+    "title": "Application integration",
+    "description": "Integrating first-party web apps and backends with Auth.",
+    "body": "Relying applications authenticate users via OAuth 2.1 Authorization Code + PKCE (`S256`) and establish their own independent server-side session cookies.\n\n## Registration contract\n\n1. Register the application in `https://auth.amansanoj.com/admin` as a **Confidential** client (for server-side web apps) or **Public** client (for SPAs/CLIs).\n2. Provide exact HTTPS `redirect_uris` (no wildcards or fragments).\n3. Map the returned `sub` claim (opaque Auth user ID) as the user's immutable primary key in your application—never use `email` as a permanent identifier.\n\n## Validate resource access tokens\n\nFor JWT access tokens, use a fixed audience from the resource server configuration. Verify the signature and required claims before checking the granted scopes and resource ownership. This example covers the signature and claims only.\n\n```ts\nimport { createRemoteJWKSet, jwtVerify } from \"jose\";\n\nconst JWKS = createRemoteJWKSet(new URL(\"https://auth.amansanoj.com/api/auth/jwks\"));\n\nexport async function verifyAccessToken(token: string, expectedAudience: string) {\n  const { payload } = await jwtVerify(token, JWKS, {\n    issuer: \"https://auth.amansanoj.com\",\n    audience: expectedAudience,\n    requiredClaims: [\"sub\", \"exp\", \"scope\"],\n  });\n  return payload;\n}\n```",
+    "headings": [
+      {
+        "level": 2,
+        "text": "Registration contract",
         "id": "registration-contract"
       },
       {
         "level": 2,
-        "text": "Token Validation (Hono / Cloudflare Worker)",
-        "id": "token-validation-hono-cloudflare-worker"
+        "text": "Validate resource access tokens",
+        "id": "validate-resource-access-tokens"
       }
     ]
   },
   {
-    "slug": "authentication-methods",
-    "title": "Authentication methods",
-    "description": "Passkeys, email and password, TOTP MFA, and recovery codes.",
-    "body": "Auth supports phishing-resistant passkeys and credential-based authentication with TOTP MFA.\n\n## Passkeys & Security Keys\n\n- Powered by `@better-auth/passkey` (WebAuthn / FIDO2).\n- Scoped strictly to `rpID: \"auth.amansanoj.com\"` in production.\n- Supports conditional mediation (browser autofill), multiple passkeys per account, labeling, and removal with last-method protection.\n\n## Email & Password\n\n- Passphrases between 12 and 128 characters (no arbitrary character-class rules).\n- Privacy-preserving HaveIBeenPwned k-anonymity check (5-char SHA-1 prefix; ignores `:0` padded entries).\n- Email verification required before sign-in in production.\n\n## TOTP MFA & Recovery Codes\n\n- Standard `otpauth://` TOTP enrollment with QR code and manual secret.\n- Single-use recovery codes; password reset revokes active sessions without disabling MFA.",
-    "headings": [
-      {
-        "level": 2,
-        "text": "Passkeys & Security Keys",
-        "id": "passkeys-security-keys"
-      },
-      {
-        "level": 2,
-        "text": "Email & Password",
-        "id": "email-password"
-      },
-      {
-        "level": 2,
-        "text": "TOTP MFA & Recovery Codes",
-        "id": "totp-mfa-recovery-codes"
-      }
-    ]
-  },
-  {
+    "filename": "06-oauth-oidc.md",
+    "url": "/docs/oauth-oidc",
     "slug": "oauth-oidc",
     "title": "OAuth and OpenID Connect",
     "description": "Discovery metadata, grants, scopes, and consent verification.",
-    "body": "Auth operates as an OAuth 2.1 and OpenID Connect Core 1.0 provider using `@better-auth/oauth-provider`.\n\n## Canonical Endpoints\n\n| Role | Endpoint |\n| --- | --- |\n| Issuer | `https://auth.amansanoj.com` |\n| OIDC Discovery | `https://auth.amansanoj.com/.well-known/openid-configuration` |\n| OAuth AS Metadata | `https://auth.amansanoj.com/.well-known/oauth-authorization-server` |\n| JWKS | `https://auth.amansanoj.com/api/auth/jwks` |\n| Authorization | `https://auth.amansanoj.com/api/auth/oauth2/authorize` |\n| Token | `https://auth.amansanoj.com/api/auth/oauth2/token` |\n| UserInfo | `https://auth.amansanoj.com/api/auth/oauth2/userinfo` |\n| Revocation | `https://auth.amansanoj.com/api/auth/oauth2/revoke` |\n| Introspection | `https://auth.amansanoj.com/api/auth/oauth2/introspect` |\n\n## Consent Verification\n\nThe `/consent` interface retrieves client identity, scopes, and target resources from `/api/oauth/consent-context`, which verifies the HMAC signature and expiration of the signed OAuth query via `verifyOAuthQueryParams`.",
+    "body": "Use the authorization code flow with PKCE (`S256`). Generate a new verifier and state for each attempt. For OpenID Connect, request `openid` and validate the returned ID token against the expected issuer, client ID and nonce.\n\nRedirect the browser to the authorization endpoint. At your callback, verify state before exchanging the code and verifier at the token endpoint. Keep confidential client credentials on the server.\n\n## Canonical endpoints\n\n| Role | Endpoint |\n| --- | --- |\n| Issuer | `https://auth.amansanoj.com` |\n| OIDC Discovery | `https://auth.amansanoj.com/.well-known/openid-configuration` |\n| OAuth AS Metadata | `https://auth.amansanoj.com/.well-known/oauth-authorization-server` |\n| JWKS | `https://auth.amansanoj.com/api/auth/jwks` |\n| Authorization | `https://auth.amansanoj.com/api/auth/oauth2/authorize` |\n| Token | `https://auth.amansanoj.com/api/auth/oauth2/token` |\n| UserInfo | `https://auth.amansanoj.com/api/auth/oauth2/userinfo` |\n| Revocation | `https://auth.amansanoj.com/api/auth/oauth2/revoke` |\n| Introspection | `https://auth.amansanoj.com/api/auth/oauth2/introspect` |\n\n## Consent verification\n\nThe `/consent` interface retrieves client identity, scopes, and target resources from `/api/oauth/consent-context`, which verifies the HMAC signature and expiration of the signed OAuth query via `verifyOAuthQueryParams`.",
     "headings": [
       {
         "level": 2,
-        "text": "Canonical Endpoints",
+        "text": "Canonical endpoints",
         "id": "canonical-endpoints"
       },
       {
         "level": 2,
-        "text": "Consent Verification",
+        "text": "Consent verification",
         "id": "consent-verification"
       }
     ]
   },
   {
+    "filename": "07-mcp-authorization.md",
+    "url": "/docs/mcp-authorization",
     "slug": "mcp-authorization",
     "title": "MCP authorization",
     "description": "Resource-bound tokens, RFC 9728 metadata, and client compatibility.",
-    "body": "Auth serves as the authorization server for remote Model Context Protocol (MCP) servers such as `https://parts.amansanoj.com/mcp`.\n\n## Architecture Boundaries\n\n- **Auth** authenticates the user, presents consent, and issues resource-bound RFC 9068 JWT access tokens (`aud = resource`).\n- **Parts (Resource Server)** serves RFC 9728 `/.well-known/oauth-protected-resource`, validates JWT signatures against Auth's JWKS, verifies `iss`, `aud`, `exp`, and `scope`, and enforces resource ownership.\n\n## Client Compatibility Matrix\n\n| Client Type | Status | Notes |\n| --- | --- | --- |\n| Pre-registered Confidential Client | Supported & Verified | `client_secret_basic` + PKCE `S256` |\n| Pre-registered Public Client | Supported | `token_endpoint_auth_method: \"none\"` + PKCE `S256` |\n| Dynamic Client Registration (DCR) | Disabled | Disabled (`allowDynamicClientRegistration: false`) to prevent unauthenticated client spam |\n| Client ID Metadata Documents (CIMD) | Not Enabled | Requires SSRF-hardened DNS-pinned fetching; deferred until external MCP clients require it |",
+    "body": "Use Auth as the authorization server for a remote Model Context Protocol (MCP) server. The example resource is `https://parts.amansanoj.com/mcp`.\n\n## Resource boundaries\n\n- **Auth** authenticates the user, presents consent, and issues resource-bound RFC 9068 JWT access tokens (`aud = resource`).\n- **Parts (resource server)** serves RFC 9728 `/.well-known/oauth-protected-resource`, validates JWT signatures against Auth's JWKS, verifies `iss`, `aud`, `exp`, and `scope`, and enforces resource ownership.\n\n## Client registration\n\n| Client type | Status | Notes |\n| --- | --- | --- |\n| Pre-registered confidential client | Configured | `client_secret_basic` + PKCE `S256` |\n| Pre-registered public client | Supported | `token_endpoint_auth_method: \"none\"` + PKCE `S256` |\n| Dynamic client registration (DCR) | Disabled | Disabled (`allowDynamicClientRegistration: false`) to prevent unauthenticated client spam |\n| Client ID metadata documents (CIMD) | Not enabled | Register each client in advance |",
     "headings": [
       {
         "level": 2,
-        "text": "Architecture Boundaries",
-        "id": "architecture-boundaries"
+        "text": "Resource boundaries",
+        "id": "resource-boundaries"
       },
       {
         "level": 2,
-        "text": "Client Compatibility Matrix",
-        "id": "client-compatibility-matrix"
+        "text": "Client registration",
+        "id": "client-registration"
       }
     ]
   },
   {
-    "slug": "sessions-and-tokens",
-    "title": "Sessions and token lifecycle",
-    "description": "Cookie attributes, refresh token rotation, and revocation semantics.",
-    "body": "Auth separates its own host-only session from relying application sessions and OAuth tokens.\n\n## Session Cookies\n\n- **Scope:** Host-only on `auth.amansanoj.com` (no `Domain` attribute).\n- **Attributes:** `HttpOnly`, `Secure` (HTTPS), `SameSite=Lax`, `Path=/`.\n- **Expiry:** 7 days (`updateAge: 1 day`), with database-backed validation (`cookieCache` disabled) for immediate session revocation.\n\n## Revocation Semantics\n\n- **Session termination:** Immediately invalidates the Auth session cookie in D1. Relying application sessions remain independent until their own expiry.\n- **Application disconnection:** Deletes `oauth_consent` and revokes `oauth_refresh_token` and `oauth_access_token` rows in D1.\n- **Self-contained JWTs:** Offline resource servers validating JWTs via JWKS accept a token until its `exp` expires unless they additionally call `/api/auth/oauth2/introspect`.\n- **Refresh token reuse:** `refreshTokenReuseInterval: 0` treats any reuse of a rotated refresh token as replay.",
-    "headings": [
-      {
-        "level": 2,
-        "text": "Session Cookies",
-        "id": "session-cookies"
-      },
-      {
-        "level": 2,
-        "text": "Revocation Semantics",
-        "id": "revocation-semantics"
-      }
-    ]
-  },
-  {
+    "filename": "08-security-architecture.md",
+    "url": "/docs/security-architecture",
+    "section": "Operations",
     "slug": "security-architecture",
     "title": "Security architecture",
     "description": "CSRF protection, step-up authentication, headers, and rate limits.",
-    "body": "Auth enforces defense-in-depth across browser requests, Better Auth plugin endpoints, and static assets.\n\n## Controls\n\n- **Same-origin CSRF:** State-changing cookie-authenticated requests require an `Origin` matching `AUTH_BASE_URL` and `Sec-Fetch-Site: same-origin` (sibling subdomains are rejected).\n- **Step-up authentication:** Password change, email change, passkey deletion, MFA changes, account deletion, and admin client mutations require a session authenticated within the last 10 minutes.\n- **Content Security Policy:** `script-src 'self'` (no `'unsafe-inline'`), `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`.\n- **Rate limiting:** Cloudflare `AUTH_RATE_LIMIT` (30 req/60s) and `TOKEN_RATE_LIMIT` (60 req/60s) protect auth, token, and admin routes (best-effort per Cloudflare edge PoP).",
+    "body": "Auth checks browser origins, validates sessions against D1 and requires recent authentication for sensitive operations.\n\n## Controls\n\n- **Same-origin CSRF:** State-changing cookie-authenticated requests require an `Origin` matching `AUTH_BASE_URL` and `Sec-Fetch-Site: same-origin` (sibling subdomains are rejected).\n- **Step-up authentication:** Password change, email change, passkey deletion, MFA changes, account deletion, and admin client mutations require a session authenticated within the last 10 minutes.\n- **Content Security Policy:** `script-src 'self'` (no `'unsafe-inline'`), `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`.\n- **Rate limiting:** Cloudflare `AUTH_RATE_LIMIT` (30 req/60s) and `TOKEN_RATE_LIMIT` (60 req/60s) protect auth, token, and admin routes (best-effort per Cloudflare edge PoP).",
     "headings": [
       {
         "level": 2,
@@ -149,33 +169,37 @@
     ]
   },
   {
+    "filename": "09-api-reference.md",
+    "url": "/docs/api-reference",
     "slug": "api-reference",
     "title": "API reference",
     "description": "Account, administrative, health, and policy endpoints.",
-    "body": "Custom Worker endpoints supplement Better Auth's `/api/auth/*` surface.\n\n## Public Endpoints\n\n- `GET /health` — Service health check (`{ status: \"ok\", service: \"auth\", timestamp }`).\n- `GET /api/policy` — Returns `{ registrationPolicy, ownerBootstrapAvailable }`.\n- `GET /api/oauth/consent-context` — Verifies signed OAuth query parameters and returns client metadata.\n\n## Authenticated Account Endpoints (`/api/account/*`)\n\n- `GET /api/account/overview` — Profile, authentication methods, counts, and reauth status.\n- `POST /api/account/reauth` — Step-up password verification.\n- `GET /api/account/sessions`, `DELETE /api/account/sessions/:id`, `POST /api/account/sessions/revoke-others`\n- `POST /api/account/passkeys/:id/rename`, `DELETE /api/account/passkeys/:id`\n- `GET /api/account/grants`, `DELETE /api/account/grants/:clientId`\n- `GET /api/account/activity`, `GET /api/account/export`\n\n## Administrator Endpoints (`/api/admin/*`)\n\nRequire `role === \"admin\"` plus recent authentication for mutations:\n\n- `GET / POST / PATCH / DELETE /api/admin/clients`\n- `POST /api/admin/clients/:clientId/rotate-secret`\n- `GET / POST / DELETE /api/admin/resources`\n- `GET / POST / DELETE /api/admin/invitations`",
+    "body": "Custom Worker endpoints supplement Better Auth's `/api/auth/*` surface.\n\n## Public endpoints\n\n- `GET /health` — Service health check (`{ status: \"ok\", service: \"auth\", timestamp }`).\n- `GET /api/policy` — Returns `{ registrationPolicy, ownerBootstrapAvailable, ownerVerificationPending }`.\n- `GET /api/oauth/consent-context` — Verifies signed OAuth query parameters and returns client metadata.\n\n## Account endpoints\n\n- `GET /api/account/overview` — Profile, authentication methods, counts, and reauth status.\n- `POST /api/account/reauth` — Step-up password verification.\n- `GET /api/account/sessions`, `DELETE /api/account/sessions/:id`, `POST /api/account/sessions/revoke-others`\n- `POST /api/account/passkeys/:id/rename`, `DELETE /api/account/passkeys/:id`\n- `GET /api/account/grants`, `DELETE /api/account/grants/:clientId`\n- `GET /api/account/activity`, `GET /api/account/export`\n\n## Administrator endpoints\n\nRequire `role === \"admin\"` plus recent authentication for mutations:\n\n- `GET /api/admin/policy`\n- `GET /api/admin/clients`, `POST /api/admin/clients`\n- `PATCH /api/admin/clients/:clientId`, `DELETE /api/admin/clients/:clientId`\n- `POST /api/admin/clients/:clientId/rotate-secret`\n- `GET /api/admin/resources`, `POST /api/admin/resources`, `DELETE /api/admin/resources/:id`\n- `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/:id`",
     "headings": [
       {
         "level": 2,
-        "text": "Public Endpoints",
+        "text": "Public endpoints",
         "id": "public-endpoints"
       },
       {
         "level": 2,
-        "text": "Authenticated Account Endpoints (`/api/account/*`)",
-        "id": "authenticated-account-endpoints-apiaccount"
+        "text": "Account endpoints",
+        "id": "account-endpoints"
       },
       {
         "level": 2,
-        "text": "Administrator Endpoints (`/api/admin/*`)",
-        "id": "administrator-endpoints-apiadmin"
+        "text": "Administrator endpoints",
+        "id": "administrator-endpoints"
       }
     ]
   },
   {
+    "filename": "10-deployment.md",
+    "url": "/docs/deployment",
     "slug": "deployment",
     "title": "Deployment",
     "description": "Cloudflare Workers, D1 migrations, secrets, and Git integration.",
-    "body": "Auth deploys via Cloudflare's native Git integration on `main`.\n\n## Infrastructure\n\n- **Worker:** `auth` (`auth.amansanoj.com`)\n- **Database:** Cloudflare D1 (`auth-db`)\n- **Transactional Email:** Cloudflare Email Sending (`EMAIL` binding) using structured sender `Auth <auth@mail.amansanoj.com>` (`EMAIL_FROM_ADDRESS` and `EMAIL_FROM_NAME` in `wrangler.jsonc`)\n- **Build pipeline:** `bun install --frozen-lockfile && bun run typecheck && bun test && bun run build`\n- **Deploy command:** `bunx wrangler deploy`\n\n## Required Secrets\n\n- `BETTER_AUTH_SECRET` — Encrypts session signatures and JWKS private keys.\n- `OWNER_BOOTSTRAP_EMAIL` — Used only during initial owner bootstrap before an admin exists.",
+    "body": "Auth deploys via Cloudflare's native Git integration on `main`.\n\n## Infrastructure\n\n- **Worker:** `auth` (`auth.amansanoj.com`)\n- **Database:** Cloudflare D1 (`auth-db`)\n- **Transactional email:** Cloudflare Email Sending (`EMAIL` binding) using structured sender `Auth <auth@mail.amansanoj.com>` (`EMAIL_FROM_ADDRESS` and `EMAIL_FROM_NAME` in `wrangler.jsonc`)\n- **Build:** Install with `bun install --frozen-lockfile`, migrate an isolated local D1 database, run the CI checks and produce assets with `bun run build`.\n- **Deploy command:** `bunx wrangler deploy`\n\n## Required secrets\n\n- `BETTER_AUTH_SECRET` — Protects session signatures and encrypted signing keys.\n- `OWNER_BOOTSTRAP_EMAIL` — Used only during initial owner bootstrap before an admin exists.",
     "headings": [
       {
         "level": 2,
@@ -184,71 +208,82 @@
       },
       {
         "level": 2,
-        "text": "Required Secrets",
+        "text": "Required secrets",
         "id": "required-secrets"
       }
     ]
   },
   {
+    "filename": "11-backup-and-recovery.md",
+    "url": "/docs/backup-and-recovery",
     "slug": "backup-and-recovery",
     "title": "Backup and recovery",
     "description": "D1 snapshots, JWKS key implications, and secret rotation.",
-    "body": "Identity database backups are sensitive and must never be stored in public repositories.\n\n## D1 Backups\n\n- Cloudflare D1 provides 7-day Time Travel recovery on the Free tier.\n- Manual encrypted off-site exports: `bunx wrangler d1 export auth-db --remote --output=backup.sql`.\n\n## Secret & Signing Key Recovery\n\n- `BETTER_AUTH_SECRET` encrypts private signing keys stored in the `jwks` table.\n- Restoring `auth-db` without the matching `BETTER_AUTH_SECRET` renders existing `jwks` private keys unreadable.\n- If `BETTER_AUTH_SECRET` is lost, clearing `jwks` forces new Ed25519 keys to be generated; previously issued JWTs become invalid once old public keys leave JWKS.",
+    "body": "Identity database backups are sensitive and must never be stored in public repositories.\n\n## D1 backups\n\n- Check the retention window for the current D1 plan before relying on Time Travel.\n- A Wrangler SQL export contains plaintext sensitive data. Export only to restricted storage, encrypt it before transfer and verify restoration in isolation.\n\n## Recover signing keys\n\n- `BETTER_AUTH_SECRET` encrypts private signing keys stored in the `jwks` table.\n- Restoring `auth-db` without the matching `BETTER_AUTH_SECRET` renders existing `jwks` private keys unreadable.\n- Preserve the existing keys. Coordinate any emergency rotation with every relying application to avoid unexpected token failures.",
     "headings": [
       {
         "level": 2,
-        "text": "D1 Backups",
+        "text": "D1 backups",
         "id": "d1-backups"
       },
       {
         "level": 2,
-        "text": "Secret & Signing Key Recovery",
-        "id": "secret-signing-key-recovery"
+        "text": "Recover signing keys",
+        "id": "recover-signing-keys"
       }
     ]
   },
   {
+    "filename": "12-privacy.md",
+    "url": "/docs/privacy",
     "slug": "privacy",
     "title": "Privacy and data handling",
     "description": "Stored data, external network requests, retention, and deletion.",
-    "body": "Auth minimizes data collection and never uses third-party analytics or social login trackers.\n\n## Data Stored\n\n- Profile name, email address, verification state, and role.\n- Password hash (`scrypt`), WebAuthn public keys, encrypted TOTP secrets, and hashed recovery codes.\n- Active session metadata (IP address, user-agent, expiry), OAuth consents, and security activity logs.\n\n## External Requests\n\n- **Google Fonts:** Browser loads `Instrument Sans`, `Geist`, and `Geist Mono` from `fonts.googleapis.com` / `fonts.gstatic.com`.\n- **Breach Screening:** Password registration/change sends only the first 5 hex characters of the SHA-1 hash to `api.pwnedpasswords.com` (never the password or full hash).\n- **Transactional Email:** Verification and password reset links are sent via Cloudflare Email Sending (`EMAIL` binding) from `auth@mail.amansanoj.com`.\n\n## Export & Deletion\n\nYou can export your identity data as JSON or delete your account from `/profile`. Deleting an Auth account does not automatically delete data stored independently by relying applications.",
+    "body": "Auth minimizes data collection and never uses third-party analytics or social login trackers.\n\n## Stored data\n\n- Profile name, email address, verification state, and role.\n- Password hash (`scrypt`), WebAuthn public keys, encrypted TOTP secrets, and recovery code records.\n- Active session metadata (IP address, user-agent, expiry), OAuth consents, and security activity logs.\n\n## External requests\n\n- **Google Fonts:** Browser loads `Instrument Sans`, `Geist`, and `Geist Mono` from `fonts.googleapis.com` / `fonts.gstatic.com`.\n- **Breach screening:** Password registration/change sends only the first 5 hex characters of the SHA-1 hash to `api.pwnedpasswords.com` (never the password or full hash).\n- **Transactional email:** Verification and password reset links are sent via Cloudflare Email Sending (`EMAIL` binding) from `auth@mail.amansanoj.com`.\n\n## Export and deletion\n\nYou can export your identity data as JSON or delete your account from `/profile`. Deleting an Auth account does not automatically delete data stored independently by relying applications.",
     "headings": [
       {
         "level": 2,
-        "text": "Data Stored",
-        "id": "data-stored"
+        "text": "Stored data",
+        "id": "stored-data"
       },
       {
         "level": 2,
-        "text": "External Requests",
+        "text": "External requests",
         "id": "external-requests"
       },
       {
         "level": 2,
-        "text": "Export & Deletion",
-        "id": "export-deletion"
+        "text": "Export and deletion",
+        "id": "export-and-deletion"
       }
     ]
   },
   {
+    "filename": "13-troubleshooting.md",
+    "url": "/docs/troubleshooting",
     "slug": "troubleshooting",
     "title": "Troubleshooting",
-    "description": "Common operational issues, Free-tier CPU limits, and email delivery.",
-    "body": "Diagnosing runtime, email, and OAuth integration issues.\n\n## Cloudflare Workers Free-Tier CPU (`Error 1104`)\n\nCloudflare Workers Free enforces a 10ms CPU limit per invocation. While warm metadata and session checks complete well under 10ms, `scrypt` password hashing or cold isolate initialization can occasionally exceed 10ms under bursty traffic. If `1104` errors occur during password sign-in/sign-up, consider Workers Paid or passkey-first authentication.\n\n## Transactional Email Delivery\n\nAuth sends transactional emails through Cloudflare Email Sending (`EMAIL` binding) from `Auth <auth@mail.amansanoj.com>`. On the Workers Free plan, destination addresses must be approved in Cloudflare Email Sending. If an owner account was created before email sending was verified, use `/verify-email` to resend the verification link without recreating the account.\n\n## Invalid Consent Request\n\nIf `/consent` reports an invalid or expired authorization request, restart the OAuth flow from the relying application so Auth issues a fresh signed query.",
+    "description": "Diagnose sign-in, email delivery and authorization failures.",
+    "body": "## Sign-in fails\n\nCheck that the browser is on the configured Auth origin and accepts first-party cookies. When prompted for a second factor, use a fresh authenticator code or an unused recovery code.\n\n## Email delivery\n\nAuth uses Cloudflare Email Sending. When the account is restricted to verified destinations, each recipient must be verified in Cloudflare before delivery. Sender verification alone does not authorize a destination.\n\nIf a registration already exists, [request another verification email](/verify-email) after confirming delivery settings. Use the latest link and keep the account intact.\n\n## Worker CPU limits\n\nCheck the Worker invocation outcome and CPU metrics for the failing request. Password hashing can be expensive. Compare measured usage with the current plan limit before considering an upgrade. Keep password protection enabled.\n\n## Invalid consent request\n\nRestart authorization from the relying application to obtain a fresh signed query. Check the registered redirect URI and resource if the issue persists.",
     "headings": [
       {
         "level": 2,
-        "text": "Cloudflare Workers Free-Tier CPU (`Error 1104`)",
-        "id": "cloudflare-workers-free-tier-cpu-error-1104"
+        "text": "Sign-in fails",
+        "id": "sign-in-fails"
       },
       {
         "level": 2,
-        "text": "Transactional Email Delivery",
-        "id": "transactional-email-delivery"
+        "text": "Email delivery",
+        "id": "email-delivery"
       },
       {
         "level": 2,
-        "text": "Invalid Consent Request",
+        "text": "Worker CPU limits",
+        "id": "worker-cpu-limits"
+      },
+      {
+        "level": 2,
+        "text": "Invalid consent request",
         "id": "invalid-consent-request"
       }
     ]

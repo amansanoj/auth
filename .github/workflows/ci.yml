@@ -6,11 +6,23 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -19,23 +31,43 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Typecheck
-        run: bun run typecheck
+      - name: Audit runtime and build dependencies
+        run: |
+          bun audit --production
+          bun audit --audit-level=high
 
-      - name: Lint
-        run: bun run lint
+      - name: Generate documentation and check types and formatting
+        run: |
+          bun run docs:build
+          bun run typecheck
+          bun run lint
 
-      - name: Apply local D1 migrations
-        run: echo y | WRANGLER_HIDE_BANNER=true bunx wrangler d1 migrations apply auth-db --local
+      - name: Apply and recheck local D1 migrations
+        run: |
+          bun run db:migrate:local
+          bun run db:migrate:local
 
-      - name: Run tests
-        run: bun test
+      - name: Run unit and integration tests
+        run: bun test --timeout 60000
 
-      - name: Build production bundle
-        run: bun run build
+      - name: Build assets and validate Worker packaging
+        run: |
+          bun run build
+          test -s dist/client/index.html
+          test -s dist/client/docs/search-index.json
+          test -s dist/client/llms-full.txt
+          test -s dist/client/as-email.png
+          test -s dist/client/as-email-dark.png
+          bunx wrangler deploy --dry-run --outdir dist/worker
 
       - name: Install Playwright Chromium
-        run: bunx playwright install chromium --with-deps
+        run: bunx playwright install chromium --with-deps --only-shell
+
+      - name: Render offline transactional email previews
+        run: bun scripts/preview-emails.ts
 
       - name: Run browser E2E and Axe tests
-        run: bun run test:e2e
+        run: |
+          touch .dev.vars.e2e
+          bun tests/email-browser.ts
+          bun run test:e2e

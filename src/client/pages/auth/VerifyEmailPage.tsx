@@ -9,15 +9,18 @@ export function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
 
+  const invalid = searchParams.has("error");
   const [status, setStatus] = useState<"idle" | "verifying" | "verified" | "error">(
-    token ? "verifying" : "idle",
+    invalid ? "error" : token ? "verifying" : "idle",
   );
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(
+    invalid ? "This verification link is invalid or expired. Request a new one below." : null,
+  );
   const [email, setEmail] = useState("");
   const [resending, setResending] = useState(false);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || invalid) return;
     authClient
       .verifyEmail({ query: { token } })
       .then((res) => {
@@ -33,27 +36,42 @@ export function VerifyEmailPage() {
         setStatus("error");
         setMessage("Unable to verify email address.");
       });
-  }, [token]);
+  }, [token, invalid]);
 
   const handleResend = async (e: FormEvent) => {
     e.preventDefault();
+    if (resending) return;
     setResending(true);
     setMessage(null);
     try {
       const res = await authClient.sendVerificationEmail({
         email: email.trim(),
-        callbackURL: `${window.location.origin}/verify-email`,
+        callbackURL: `${window.location.origin}/verify-email?continue=1`,
       });
       if (res.error) {
+        setStatus("error");
         setMessage(res.error.message ?? "Could not send verification email.");
       } else {
+        setStatus("idle");
         setMessage("If an unverified account matches that email, a new link has been sent.");
       }
+    } catch {
+      setStatus("error");
+      setMessage("Unable to send a link. Check your connection and try again.");
     } finally {
       setResending(false);
     }
   };
 
+  if (!token && !invalid && searchParams.has("continue")) {
+    return (
+      <AuthShell title="Continue to Auth" subtitle="Sign in to access your account.">
+        <Link to="/sign-in" className="underline">
+          Continue to sign in
+        </Link>
+      </AuthShell>
+    );
+  }
   return (
     <AuthShell title="Email verification" subtitle="Confirm ownership of your email address.">
       <div className="space-y-4">
@@ -70,23 +88,30 @@ export function VerifyEmailPage() {
             Continue to sign in
           </Link>
         ) : (
-          <form onSubmit={handleResend} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="verify-email">Resend verification link</Label>
-              <Input
-                id="verify-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-              />
-            </div>
-            <Button type="submit" variant="outline" className="w-full" disabled={resending}>
-              <EnvelopeSimple size={16} aria-hidden="true" />
-              <span>{resending ? "Sending..." : "Send verification email"}</span>
-            </Button>
-          </form>
+          status !== "verifying" && (
+            <form onSubmit={handleResend} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="verify-email">Resend verification link</Label>
+                <Input
+                  id="verify-email"
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                />
+              </div>
+              <Button type="submit" variant="outline" className="w-full" disabled={resending}>
+                <EnvelopeSimple size={16} aria-hidden="true" />
+                <span>{resending ? "Sending..." : "Send verification email"}</span>
+              </Button>
+              <Link to="/sign-in" className="block text-center text-sm underline">
+                Back to sign in
+              </Link>
+            </form>
+          )
         )}
       </div>
     </AuthShell>

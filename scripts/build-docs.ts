@@ -1,5 +1,8 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { structure } from "fumadocs-core/mdx-plugins/remark-structure";
+import { createSearchAPI } from "fumadocs-core/search/server";
+import remarkGfm from "remark-gfm";
 
 interface DocHeading {
   level: 2 | 3;
@@ -7,7 +10,17 @@ interface DocHeading {
   id: string;
 }
 
+const sections: Record<string, string> = {
+  overview: "Introduction",
+  "authentication-methods": "Account security",
+  "application-integration": "Integrations",
+  "security-architecture": "Operations",
+};
+
 interface DocPage {
+  filename: string;
+  url: string;
+  section?: string;
   slug: string;
   title: string;
   description: string;
@@ -22,14 +35,6 @@ const PUBLIC_DOCS_DIR = join(PUBLIC_DIR, "docs");
 
 mkdirSync(GENERATED_DIR, { recursive: true });
 mkdirSync(PUBLIC_DOCS_DIR, { recursive: true });
-
-function slugifyHeading(text: string): string {
-  return text
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9\s-]/g, "")
-    .trim()
-    .replaceAll(/\s+/g, "-");
-}
 
 function parseMarkdownFile(filename: string, raw: string): DocPage {
   const slug = filename.replace(/^\d+-/, "").replace(/\.md$/, "");
@@ -47,18 +52,13 @@ function parseMarkdownFile(filename: string, raw: string): DocPage {
     if (descMatch) description = descMatch[1].trim();
   }
 
-  const headings: DocHeading[] = [];
-  for (const line of body.split("\n")) {
-    if (line.startsWith("## ")) {
-      const text = line.slice(3).trim();
-      headings.push({ level: 2, text, id: slugifyHeading(text) });
-    } else if (line.startsWith("### ")) {
-      const text = line.slice(4).trim();
-      headings.push({ level: 3, text, id: slugifyHeading(text) });
-    }
-  }
-
-  return { slug, title, description, body, headings };
+  const headings = structure(body, [remarkGfm]).headings.map(({ content, id }) => ({
+    level: body.includes(`### ${content}`) ? (3 as const) : (2 as const),
+    text: content,
+    id,
+  }));
+  const url = slug === "overview" ? "/docs" : `/docs/${slug}`;
+  return { filename, url, section: sections[slug], slug, title, description, body, headings };
 }
 
 const files = readdirSync(CONTENT_DIR)
@@ -67,6 +67,17 @@ const files = readdirSync(CONTENT_DIR)
 
 const pages: DocPage[] = files.map((file) =>
   parseMarkdownFile(file, readFileSync(join(CONTENT_DIR, file), "utf8")),
+);
+
+const WORKER_DIR = join(process.cwd(), "src/generated");
+mkdirSync(WORKER_DIR, { recursive: true });
+writeFileSync(
+  join(WORKER_DIR, "docs-slugs.json"),
+  `${JSON.stringify(
+    pages.map((p) => p.slug),
+    null,
+    2,
+  )}\n`,
 );
 
 // 1. Emit client bundle JSON
@@ -78,19 +89,19 @@ for (const page of pages) {
   writeFileSync(join(PUBLIC_DOCS_DIR, `${page.slug}.md`), md);
 }
 
-// 3. Emit search index
-const searchIndex = pages.map((p) => ({
-  slug: p.slug,
-  title: p.title,
-  description: p.description,
-  text: p.body
-    .replaceAll(/[#`*>\-|]/g, " ")
-    .replaceAll(/\s+/g, " ")
-    .trim(),
-}));
+// Build a public, static Fumadocs index with heading-level destinations.
+const search = createSearchAPI("advanced", {
+  indexes: pages.map(({ slug, title, description, url, body }) => ({
+    id: slug,
+    title,
+    description,
+    url,
+    structuredData: structure(body, [remarkGfm]),
+  })),
+});
 writeFileSync(
   join(PUBLIC_DOCS_DIR, "search-index.json"),
-  `${JSON.stringify(searchIndex, null, 2)}\n`,
+  `${JSON.stringify(await search.export())}\n`,
 );
 
 // 4. Emit llms.txt
@@ -117,10 +128,7 @@ writeFileSync(join(PUBLIC_DIR, "llms.txt"), llmsTxt);
 
 // 5. Emit llms-full.txt
 const llmsFull = pages
-  .map(
-    (p) =>
-      `# ${p.title} (https://auth.amansanoj.com/docs/${p.slug})\n\n${p.description}\n\n${p.body}`,
-  )
+  .map((p) => `# ${p.title} (https://auth.amansanoj.com${p.url})\n\n${p.description}\n\n${p.body}`)
   .join("\n\n---\n\n");
 writeFileSync(join(PUBLIC_DIR, "llms-full.txt"), `${llmsFull}\n`);
 
@@ -128,8 +136,7 @@ writeFileSync(join(PUBLIC_DIR, "llms-full.txt"), `${llmsFull}\n`);
 const sitemap = [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-  "  <url><loc>https://auth.amansanoj.com/docs</loc></url>",
-  ...pages.map((p) => `  <url><loc>https://auth.amansanoj.com/docs/${p.slug}</loc></url>`),
+  ...pages.map((p) => `  <url><loc>https://auth.amansanoj.com${p.url}</loc></url>`),
   "  <url><loc>https://auth.amansanoj.com/privacy</loc></url>",
   "</urlset>",
   "",

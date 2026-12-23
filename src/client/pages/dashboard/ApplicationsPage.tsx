@@ -1,6 +1,7 @@
 import { AppWindow, Trash } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button } from "../../components/ui";
+import { Alert, Button, ConfirmButton } from "../../components/ui";
+import { SCOPE_LABELS } from "../../lib/permissions";
 
 interface GrantItem {
   id: string;
@@ -19,6 +20,7 @@ export function ApplicationsPage() {
 
   const loadGrants = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await fetch("/api/account/grants");
       if (!res.ok) throw new Error();
@@ -36,29 +38,31 @@ export function ApplicationsPage() {
   }, [loadGrants]);
 
   const revokeGrant = async (clientId: string) => {
-    await fetch(`/api/account/grants/${encodeURIComponent(clientId)}`, { method: "DELETE" });
+    const response = await fetch(`/api/account/grants/${encodeURIComponent(clientId)}`, {
+      method: "DELETE",
+    });
+    if (!response.ok) throw new Error();
     await loadGrants();
   };
 
   return (
     <div className="space-y-6">
       <div className="border-b border-[var(--border)] pb-4">
-        <h1 className="text-2xl font-semibold text-[var(--text)]">Applications</h1>
+        <h1 className="text-3xl font-bold text-[var(--text)]">Applications</h1>
         <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-          Applications and MCP clients you have authorized. Revoking access invalidates refresh
-          tokens immediately; short-lived JWT access tokens expire naturally.
+          Review which applications can access your account.
         </p>
       </div>
 
       {error && <Alert variant="destructive">{error}</Alert>}
       {loading ? (
-        <p className="text-sm text-[var(--muted-foreground)]">Loading applications...</p>
-      ) : grants.length === 0 ? (
+        <p className="text-sm text-[var(--muted-foreground)]">Loading applications…</p>
+      ) : error ? null : grants.length === 0 ? (
         <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-6 text-sm text-[var(--muted-foreground)]">
           No connected applications authorized yet.
         </div>
       ) : (
-        <ul className="divide-y divide-[var(--border)] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)]">
+        <ul className="divide-y divide-[var(--border)]">
           {grants.map((g) => (
             <li key={g.id} className="flex flex-wrap items-start justify-between gap-4 p-4">
               <div className="flex items-start gap-3">
@@ -71,29 +75,42 @@ export function ApplicationsPage() {
                   <p className="text-sm font-semibold text-[var(--text)]">
                     {g.clientName ?? g.clientId}
                   </p>
+                  {g.createdAt && (
+                    <p className="text-sm text-[var(--muted-foreground)]">
+                      Authorized {new Date(g.createdAt).toLocaleDateString()}
+                    </p>
+                  )}
+                  {g.resources?.map((resource) => (
+                    <p key={resource} className="font-mono text-xs">
+                      {resource}
+                    </p>
+                  ))}
                   {g.clientUri && (
                     <p className="mt-0.5 font-mono text-xs text-[var(--muted-foreground)]">
                       {g.clientUri}
                     </p>
                   )}
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {(g.scopes ?? []).map((s) => (
-                      <Badge key={s} variant="neutral">
-                        {s}
-                      </Badge>
+                  <ul className="mt-3 space-y-2 text-sm">
+                    {g.scopes.map((scope) => (
+                      <li key={scope}>
+                        {SCOPE_LABELS[scope]?.description ?? "Application permission"}{" "}
+                        <code className="text-xs text-[var(--muted-foreground)]">{scope}</code>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
               </div>
-              <Button
+              <ConfirmButton
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => revokeGrant(g.clientId)}
+                action="Revoke access"
+                description={`Disconnect ${g.clientName ?? g.clientId}? Existing access tokens may still work until they expire.`}
+                onConfirm={() => revokeGrant(g.clientId)}
               >
                 <Trash size={14} aria-hidden="true" />
                 <span>Revoke</span>
-              </Button>
+              </ConfirmButton>
             </li>
           ))}
         </ul>

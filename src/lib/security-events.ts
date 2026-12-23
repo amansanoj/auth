@@ -52,8 +52,8 @@ export async function logSecurityEvent(
       metadata: input.metadata ?? null,
       createdAt: new Date(),
     });
-  } catch (err) {
-    console.error("[security-event] failed to record event", input.eventType, err);
+  } catch {
+    console.error("[security-event] failed to record event", input.eventType);
   }
 }
 

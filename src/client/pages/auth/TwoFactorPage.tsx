@@ -1,52 +1,35 @@
 import { ShieldCheck } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
 import { Alert, Button, Input, Label } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
-import { sanitizeInternalRedirect } from "../../lib/redirect";
+import { useSignInContinuation } from "./useSignInContinuation";
 
 export function TwoFactorPage() {
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-
-  const hasOAuthContext = searchParams.has("client_id") && searchParams.has("sig");
-  const oauthQuery = searchParams.get("oauth_query");
-  const redirectTarget = sanitizeInternalRedirect(searchParams.get("redirect"), "/");
-
+  const { finish, confirming, sessionError } = useSignInContinuation();
   const [mode, setMode] = useState<"totp" | "recovery">("totp");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const finish = () => {
-    if (hasOAuthContext) {
-      window.location.href = `/api/auth/oauth2/authorize${window.location.search}`;
-      return;
-    }
-    if (oauthQuery) {
-      window.location.href = `/api/auth/oauth2/authorize?${oauthQuery}`;
-      return;
-    }
-    navigate(redirectTarget);
-  };
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (loading || confirming) return;
     setError(null);
     setLoading(true);
     try {
       const cleaned = code.trim();
       const res =
         mode === "totp"
-          ? await authClient.twoFactor.verifyTotp({ code: cleaned })
-          : await authClient.twoFactor.verifyBackupCode({ code: cleaned });
+          ? await authClient.twoFactor.verifyTotp({ code: cleaned }, { disableSignal: true })
+          : await authClient.twoFactor.verifyBackupCode({ code: cleaned }, { disableSignal: true });
 
       if (res.error) {
         setError(res.error.message ?? "Invalid verification code.");
         return;
       }
-      finish();
+      await finish("mfa");
     } catch {
       setError("Verification failed. Check your code and try again.");
     } finally {
@@ -64,7 +47,7 @@ export function TwoFactorPage() {
       }
     >
       <div className="space-y-4">
-        {error && <Alert variant="destructive">{error}</Alert>}
+        {(error || sessionError) && <Alert variant="destructive">{error ?? sessionError}</Alert>}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
@@ -76,6 +59,7 @@ export function TwoFactorPage() {
               type="text"
               inputMode={mode === "totp" ? "numeric" : "text"}
               autoComplete="one-time-code"
+              pattern={mode === "totp" ? "[0-9]{6}" : undefined}
               required
               value={code}
               onChange={(e) => setCode(e.target.value)}
@@ -84,15 +68,21 @@ export function TwoFactorPage() {
             />
           </div>
 
-          <Button type="submit" variant="primary" className="w-full" disabled={loading}>
+          <Button
+            type="submit"
+            variant="primary"
+            className="w-full"
+            disabled={loading || confirming}
+          >
             <ShieldCheck size={16} aria-hidden="true" />
-            <span>{loading ? "Verifying..." : "Verify"}</span>
+            <span>{loading || confirming ? "Verifying…" : "Verify"}</span>
           </Button>
         </form>
 
         <div className="border-t border-[var(--border)] pt-4 text-center">
           <button
             type="button"
+            disabled={loading || confirming}
             onClick={() => {
               setMode(mode === "totp" ? "recovery" : "totp");
               setCode("");
@@ -102,6 +92,9 @@ export function TwoFactorPage() {
           >
             {mode === "totp" ? "Use a recovery code instead" : "Use authenticator app instead"}
           </button>
+          <Link to="/sign-in" replace className="block mt-3 text-sm hover:underline">
+            Back to sign in
+          </Link>
         </div>
       </div>
     </AuthShell>

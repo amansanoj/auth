@@ -1,6 +1,15 @@
 import { ArrowsClockwise, Plus, Trash } from "@phosphor-icons/react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button, CopyButton, Input, Label, Modal } from "../../components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  ConfirmButton,
+  CopyButton,
+  Input,
+  Label,
+  Modal,
+} from "../../components/ui";
 
 interface ClientRow {
   id: string;
@@ -31,6 +40,7 @@ interface InviteRow {
 }
 
 export function AdminPage() {
+  const [saving, setSaving] = useState(false);
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [resources, setResources] = useState<ResourceRow[]>([]);
   const [invites, setInvites] = useState<InviteRow[]>([]);
@@ -55,27 +65,35 @@ export function AdminPage() {
   const [inviteEmail, setInviteEmail] = useState("");
 
   const loadAll = useCallback(async () => {
-    const [pRes, cRes, rRes, iRes] = await Promise.all([
-      fetch("/api/admin/policy"),
-      fetch("/api/admin/clients"),
-      fetch("/api/admin/resources"),
-      fetch("/api/admin/invitations"),
-    ]);
-    if (pRes.ok) {
-      const p = (await pRes.json()) as { registrationPolicy: string };
-      setPolicy(p.registrationPolicy);
-    }
-    if (cRes.ok) {
-      const c = (await cRes.json()) as { clients: ClientRow[] };
-      setClients(c.clients);
-    }
-    if (rRes.ok) {
-      const r = (await rRes.json()) as { resources: ResourceRow[] };
-      setResources(r.resources);
-    }
-    if (iRes.ok) {
-      const i = (await iRes.json()) as { invitations: InviteRow[] };
-      setInvites(i.invitations);
+    try {
+      const [pRes, cRes, rRes, iRes] = await Promise.all([
+        fetch("/api/admin/policy"),
+        fetch("/api/admin/clients"),
+        fetch("/api/admin/resources"),
+        fetch("/api/admin/invitations"),
+      ]);
+      if (![pRes, cRes, rRes, iRes].every((r) => r.ok)) throw new Error();
+      if (pRes.ok) {
+        const p = (await pRes.json()) as { registrationPolicy: string };
+        setPolicy(p.registrationPolicy);
+      }
+      if (cRes.ok) {
+        const c = (await cRes.json()) as { clients: ClientRow[] };
+        setClients(c.clients);
+      }
+      if (rRes.ok) {
+        const r = (await rRes.json()) as { resources: ResourceRow[] };
+        setResources(r.resources);
+      }
+      if (iRes.ok) {
+        const i = (await iRes.json()) as { invitations: InviteRow[] };
+        setInvites(i.invitations);
+      }
+    } catch {
+      setStatus({
+        type: "destructive",
+        text: "Unable to load administration data. Refresh to try again.",
+      });
     }
   }, []);
 
@@ -85,45 +103,55 @@ export function AdminPage() {
 
   const handleCreateClient = async (e: FormEvent) => {
     e.preventDefault();
-    setStatus(null);
-    const res = await fetch("/api/admin/clients", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: clientName.trim(),
-        clientType,
-        redirectUris: redirectUri
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-        scopes: scopesInput
-          .split(" ")
-          .map((s) => s.trim())
-          .filter(Boolean),
-        resources: resourcesInput
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-      }),
-    });
-    const json = (await res.json()) as {
-      error?: string;
-      client?: { clientId: string };
-      clientSecret?: string | null;
-    };
-    if (!res.ok) {
-      setStatus({ type: "destructive", text: json.error ?? "Failed to create client." });
-      return;
+    setSaving(true);
+    try {
+      setStatus(null);
+      const res = await fetch("/api/admin/clients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: clientName.trim(),
+          clientType,
+          redirectUris: redirectUri
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          scopes: scopesInput
+            .split(" ")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          resources: resourcesInput
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+        }),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        client?: { clientId: string };
+        clientSecret?: string | null;
+      };
+      if (!res.ok) {
+        setStatus({ type: "destructive", text: json.error ?? "Failed to create client." });
+        return;
+      }
+      setClientName("");
+      setRedirectUri("");
+      setResourcesInput("");
+      if (json.client && json.clientSecret) {
+        setOneTimeSecret({ clientId: json.client.clientId, clientSecret: json.clientSecret });
+      } else {
+        setStatus({ type: "success", text: `Registered client ${json.client?.clientId}` });
+      }
+      await loadAll();
+    } catch {
+      setStatus({
+        type: "destructive",
+        text: "Could not confirm the change. Refresh before trying again.",
+      });
+    } finally {
+      setSaving(false);
     }
-    setClientName("");
-    setRedirectUri("");
-    setResourcesInput("");
-    if (json.client && json.clientSecret) {
-      setOneTimeSecret({ clientId: json.client.clientId, clientSecret: json.clientSecret });
-    } else {
-      setStatus({ type: "success", text: `Registered client ${json.client?.clientId}` });
-    }
-    await loadAll();
   };
 
   const handleRotateSecret = async (clientId: string) => {
@@ -154,39 +182,49 @@ export function AdminPage() {
 
   const handleCreateInvite = async (e: FormEvent) => {
     e.preventDefault();
-    setStatus(null);
-    const res = await fetch("/api/admin/invitations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: inviteEmail.trim() }),
-    });
-    const json = (await res.json()) as { error?: string; inviteUrl?: string };
-    if (!res.ok) {
-      setStatus({ type: "destructive", text: json.error ?? "Failed to create invitation." });
-      return;
+    setSaving(true);
+    try {
+      setStatus(null);
+      const res = await fetch("/api/admin/invitations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: inviteEmail.trim() }),
+      });
+      const json = (await res.json()) as { error?: string; inviteUrl?: string };
+      if (!res.ok) {
+        setStatus({ type: "destructive", text: json.error ?? "Failed to create invitation." });
+        return;
+      }
+      setInviteEmail("");
+      setOneTimeInviteUrl(json.inviteUrl ?? null);
+      await loadAll();
+    } catch {
+      setStatus({
+        type: "destructive",
+        text: "Could not confirm the change. Refresh before trying again.",
+      });
+    } finally {
+      setSaving(false);
     }
-    setInviteEmail("");
-    setOneTimeInviteUrl(json.inviteUrl ?? null);
-    await loadAll();
   };
 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[var(--text)]">Administration</h1>
+          <h1 className="text-3xl font-bold text-[var(--text)]">Administration</h1>
           <p className="mt-1 text-sm text-[var(--muted-foreground)]">
             Register first-party OAuth clients, protected MCP resources, and invitations.
           </p>
         </div>
-        <Badge variant="secondary">Policy: {policy}</Badge>
+        <Badge variant="secondary">Registration · {policy.replaceAll("_", " ")}</Badge>
       </div>
 
       {status && <Alert variant={status.type}>{status.text}</Alert>}
 
       {/* Register OAuth client */}
-      <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-5">
-        <h2 className="text-base font-semibold text-[var(--text)]">Register OAuth client</h2>
+      <section className="min-w-0">
+        <h2 className="text-lg font-semibold text-[var(--text)]">Register OAuth client</h2>
         <form onSubmit={handleCreateClient} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -249,7 +287,7 @@ export function AdminPage() {
               />
             </div>
           </div>
-          <Button type="submit">
+          <Button disabled={saving} type="submit">
             <Plus size={16} aria-hidden="true" />
             <span>Register client</span>
           </Button>
@@ -258,11 +296,11 @@ export function AdminPage() {
 
       {/* Existing clients */}
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-[var(--text)]">Registered clients</h2>
+        <h2 className="text-lg font-semibold text-[var(--text)]">Registered clients</h2>
         {clients.length === 0 ? (
           <p className="text-sm text-[var(--muted-foreground)]">No OAuth clients registered.</p>
         ) : (
-          <ul className="divide-y divide-[var(--border)] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)]">
+          <ul className="divide-y divide-[var(--border)]">
             {clients.map((cl) => (
               <li key={cl.id} className="space-y-2 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -274,29 +312,34 @@ export function AdminPage() {
                       {cl.clientId}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="neutral">
                       {cl.tokenEndpointAuthMethod === "none" ? "Public" : "Confidential"}
                     </Badge>
                     {cl.tokenEndpointAuthMethod !== "none" && (
-                      <Button
+                      <ConfirmButton
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => handleRotateSecret(cl.clientId)}
+                        action="Rotate secret"
+                        description={`The current secret for ${cl.name ?? cl.clientId} will stop working immediately.`}
+                        onConfirm={() => handleRotateSecret(cl.clientId)}
                       >
                         <ArrowsClockwise size={14} aria-hidden="true" />
                         <span>Rotate secret</span>
-                      </Button>
+                      </ConfirmButton>
                     )}
-                    <Button
+                    <ConfirmButton
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => handleDeleteClient(cl.clientId)}
+                      action="Delete client"
+                      description={`Remove ${cl.name ?? cl.clientId} and prevent it from requesting further access.`}
+                      onConfirm={() => handleDeleteClient(cl.clientId)}
                     >
+                      <span>Delete</span>
                       <Trash size={14} aria-hidden="true" />
-                    </Button>
+                    </ConfirmButton>
                   </div>
                 </div>
                 <p className="break-all font-mono text-xs text-[var(--muted-foreground)]">
@@ -310,8 +353,8 @@ export function AdminPage() {
 
       {/* Protected resources */}
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-[var(--text)]">Protected resources</h2>
-        <ul className="divide-y divide-[var(--border)] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)]">
+        <h2 className="text-lg font-semibold text-[var(--text)]">Protected resources</h2>
+        <ul className="divide-y divide-[var(--border)]">
           {resources.map((r) => (
             <li key={r.id} className="p-4">
               <p className="text-sm font-semibold text-[var(--text)]">{r.name}</p>
@@ -331,8 +374,8 @@ export function AdminPage() {
       </section>
 
       {/* Invitations */}
-      <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-5">
-        <h2 className="text-base font-semibold text-[var(--text)]">Invitations</h2>
+      <section className="min-w-0">
+        <h2 className="text-lg font-semibold text-[var(--text)]">Invitations</h2>
         <form
           onSubmit={handleCreateInvite}
           className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -348,7 +391,7 @@ export function AdminPage() {
               placeholder="collaborator@example.com"
             />
           </div>
-          <Button type="submit" variant="outline">
+          <Button disabled={saving} type="submit" variant="outline">
             Create invitation
           </Button>
         </form>
@@ -359,6 +402,9 @@ export function AdminPage() {
               {oneTimeInviteUrl}
             </p>
             <CopyButton value={oneTimeInviteUrl} label="Copy invite link" />
+            <Button type="button" variant="ghost" onClick={() => setOneTimeInviteUrl(null)}>
+              Hide link
+            </Button>
           </div>
         )}
         {invites.length > 0 && (
@@ -367,7 +413,11 @@ export function AdminPage() {
               <li key={inv.id} className="flex items-center justify-between py-2">
                 <span className="font-mono text-[var(--text)]">{inv.email}</span>
                 <Badge variant={inv.usedAt ? "neutral" : "primary"}>
-                  {inv.usedAt ? "Used" : "Pending"}
+                  {inv.usedAt
+                    ? "Used"
+                    : Date.parse(inv.expiresAt) <= Date.now()
+                      ? "Expired"
+                      : "Pending"}
                 </Badge>
               </li>
             ))}

@@ -14,7 +14,7 @@ import {
   user as userTable,
 } from "../db/schema";
 import type { Env } from "../env";
-import { sendTransactionalEmail } from "./email";
+import { EMAIL_LINK_TTL_SECONDS, emailMessage, sendTransactionalEmail } from "./email";
 import { isRecentlyAuthenticated } from "./reauth";
 import { consumeInvitation, evaluateRegistration } from "./registration-policy";
 import {
@@ -66,7 +66,11 @@ function extractSessionTokenFromCookie(cookieHeader: string | null): string | nu
   return null;
 }
 
-export function createAuth(env: Env, request?: Request) {
+export function createAuth(
+  env: Env,
+  request?: Request,
+  waitUntil?: (task: Promise<unknown>) => void,
+) {
   const baseURL = env.AUTH_BASE_URL ?? "https://auth.amansanoj.com";
   const secret = env.BETTER_AUTH_SECRET;
   if (!secret) {
@@ -100,15 +104,9 @@ export function createAuth(env: Env, request?: Request) {
       minPasswordLength: 12,
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
+      resetPasswordTokenExpiresIn: EMAIL_LINK_TTL_SECONDS,
       sendResetPassword: async ({ user, url }) => {
-        await sendTransactionalEmail(env, {
-          to: user.email,
-          subject: "Reset your Auth password",
-          heading: "Reset your password",
-          body: "A password reset was requested for your Auth account. Use the link below to choose a new password. Existing sessions will be signed out after the reset.",
-          actionLabel: "Reset password",
-          actionUrl: url,
-        });
+        await sendTransactionalEmail(env, emailMessage.reset(user.email, url));
         await logSecurityEvent(db, {
           userId: user.id,
           eventType: "password_reset_requested",
@@ -129,23 +127,16 @@ export function createAuth(env: Env, request?: Request) {
     },
     emailVerification: {
       sendOnSignUp: true,
-      expiresIn: 3600,
+      expiresIn: EMAIL_LINK_TTL_SECONDS,
       autoSignInAfterVerification: false,
       sendVerificationEmail: async ({ user, url }) => {
-        await sendTransactionalEmail(env, {
-          to: user.email,
-          subject: "Verify your Auth email address",
-          heading: "Verify your email",
-          body: "Confirm your email address to activate your Auth account and enable security-sensitive operations.",
-          actionLabel: "Verify email",
-          actionUrl: url,
-        });
+        await sendTransactionalEmail(env, emailMessage.verify(user.email, url));
       },
       afterEmailVerification: async (user) => {
         await logSecurityEvent(db, {
           userId: user.id,
           eventType: "email_verified",
-          description: `Verified email address ${user.email}`,
+          description: "Email address verified",
           ipAddress: request?.headers.get("cf-connecting-ip"),
           userAgent: request?.headers.get("user-agent"),
         });
@@ -163,18 +154,11 @@ export function createAuth(env: Env, request?: Request) {
       changeEmail: {
         enabled: true,
         sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
-          await sendTransactionalEmail(env, {
-            to: user.email,
-            subject: "Confirm your Auth email change",
-            heading: "Confirm email change",
-            body: `A request was made to change your primary Auth email address to ${newEmail}. Confirm this change using the link below.`,
-            actionLabel: "Confirm email change",
-            actionUrl: url,
-          });
+          await sendTransactionalEmail(env, emailMessage.change(user.email, url, newEmail));
           await logSecurityEvent(db, {
             userId: user.id,
             eventType: "email_change_requested",
-            description: `Requested primary email change to ${newEmail}`,
+            description: "Primary email change requested",
             ipAddress: request?.headers.get("cf-connecting-ip"),
             userAgent: request?.headers.get("user-agent"),
           });
@@ -205,6 +189,7 @@ export function createAuth(env: Env, request?: Request) {
       },
     },
     advanced: {
+      backgroundTasks: waitUntil ? { handler: waitUntil } : undefined,
       ipAddress: {
         ipAddressHeaders: ["cf-connecting-ip"],
       },

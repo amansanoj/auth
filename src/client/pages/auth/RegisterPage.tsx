@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
 import { Alert, Button, Input, Label } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
+import { PasswordInput } from "./PasswordInput";
 
 export function RegisterPage() {
   const [searchParams] = useSearchParams();
@@ -13,18 +14,26 @@ export function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState(prefillEmail);
   const [password, setPassword] = useState("");
-  const [policy, setPolicy] = useState<string>("owner_only");
+  const [policy, setPolicy] = useState<string | null>(null);
+  const [ownerAvailable, setOwnerAvailable] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     fetch("/api/policy")
-      .then((r) => r.json() as Promise<{ registrationPolicy?: string }>)
-      .then((d) => {
-        if (d.registrationPolicy) setPolicy(d.registrationPolicy);
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json() as Promise<{
+          registrationPolicy: string;
+          ownerBootstrapAvailable: boolean;
+        }>;
       })
-      .catch(() => {});
+      .then((d) => {
+        setOwnerAvailable(d.ownerBootstrapAvailable);
+        setPolicy(d.registrationPolicy);
+      })
+      .catch(() => setPolicy("unavailable"));
   }, []);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -41,7 +50,7 @@ export function RegisterPage() {
           name: name.trim(),
           email: email.trim(),
           password,
-          callbackURL: `${window.location.origin}/verify-email`,
+          callbackURL: `${window.location.origin}/verify-email?continue=1`,
         },
         inviteToken
           ? {
@@ -63,6 +72,34 @@ export function RegisterPage() {
     }
   };
 
+  if (!policy)
+    return (
+      <AuthShell title="Create account">
+        <output>Checking registration…</output>
+      </AuthShell>
+    );
+  if (
+    policy === "unavailable" ||
+    (policy === "owner_only" && !ownerAvailable) ||
+    (policy === "invite_only" && !inviteToken)
+  ) {
+    return (
+      <AuthShell
+        title={policy === "invite_only" ? "Invitation required" : "Registration unavailable"}
+        subtitle={
+          policy === "unavailable"
+            ? "We couldn’t check registration. Please try again later."
+            : policy === "invite_only"
+              ? "Open the link in your invitation to create an account."
+              : "New accounts are currently closed."
+        }
+      >
+        <Link to="/sign-in" className="underline">
+          Back to sign in
+        </Link>
+      </AuthShell>
+    );
+  }
   if (submitted) {
     return (
       <AuthShell
@@ -89,18 +126,14 @@ export function RegisterPage() {
       title="Create account"
       subtitle={
         policy === "owner_only"
-          ? "Registration is restricted to the platform owner."
+          ? "Use the email address set for this account."
           : policy === "invite_only"
-            ? "An invitation is required to create an account."
-            : "Create an independent Auth identity."
+            ? "Use the email address on your invitation."
+            : "Use an email address you can verify."
       }
     >
       <div className="space-y-4">
         {error && <Alert variant="destructive">{error}</Alert>}
-        {policy === "invite_only" && !inviteToken && (
-          <Alert variant="warning">This instance requires an invitation link to register.</Alert>
-        )}
-
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="reg-name">Name</Label>
@@ -112,7 +145,7 @@ export function RegisterPage() {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Aman Sanoj"
+              placeholder="Your name"
             />
           </div>
 
@@ -134,9 +167,8 @@ export function RegisterPage() {
             <Label htmlFor="reg-password" hint="12–128 characters">
               Password
             </Label>
-            <Input
+            <PasswordInput
               id="reg-password"
-              type="password"
               name="password"
               autoComplete="new-password"
               required

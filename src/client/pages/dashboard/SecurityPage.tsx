@@ -1,7 +1,16 @@
 import { Fingerprint, Key, PencilSimple, Plus, ShieldCheck, Trash } from "@phosphor-icons/react";
 import QRCode from "qrcode";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button, CopyButton, Input, Label, Modal } from "../../components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  ConfirmButton,
+  CopyButton,
+  Input,
+  Label,
+  Modal,
+} from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 
 interface PasskeyItem {
@@ -13,6 +22,7 @@ interface PasskeyItem {
 }
 
 export function SecurityPage() {
+  const [ready, setReady] = useState(false);
   const [passkeys, setPasskeys] = useState<PasskeyItem[]>([]);
   const [hasPassword, setHasPassword] = useState(true);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
@@ -28,8 +38,7 @@ export function SecurityPage() {
   // TOTP enrollment
   const [totpPassword, setTotpPassword] = useState("");
   const [totpSetup, setTotpSetup] = useState<{
-    uri: string;
-    qrSvg: string;
+    qrImage: string;
     secret: string;
     backupCodes: string[];
   } | null>(null);
@@ -45,23 +54,36 @@ export function SecurityPage() {
   const [busy, setBusy] = useState(false);
 
   const loadState = useCallback(async () => {
-    const res = await fetch("/api/account/overview");
-    if (!res.ok) return;
-    const data = (await res.json()) as {
-      methods: {
-        hasPassword: boolean;
-        passkeys: PasskeyItem[];
-        twoFactorEnabled: boolean;
+    try {
+      const res = await fetch("/api/account/overview");
+      if (!res.ok) throw new Error();
+      const data = (await res.json()) as {
+        methods: {
+          hasPassword: boolean;
+          passkeys: PasskeyItem[];
+          twoFactorEnabled: boolean;
+        };
       };
-    };
-    setHasPassword(data.methods.hasPassword);
-    setPasskeys(data.methods.passkeys);
-    setTwoFactorEnabled(data.methods.twoFactorEnabled);
+      setHasPassword(data.methods.hasPassword);
+      setPasskeys(data.methods.passkeys);
+      setTwoFactorEnabled(data.methods.twoFactorEnabled);
+      setReady(true);
+    } catch {
+      setStatus({
+        type: "destructive",
+        text: "Unable to load security settings. Refresh to try again.",
+      });
+    }
   }, []);
 
   useEffect(() => {
     void loadState();
   }, [loadState]);
+
+  useEffect(() => {
+    if (ready && window.location.hash === "#two-factor")
+      document.getElementById("two-factor")?.scrollIntoView();
+  }, [ready]);
 
   const handleAddPasskey = async (e: FormEvent) => {
     e.preventDefault();
@@ -103,6 +125,11 @@ export function SecurityPage() {
         setRenameTarget(null);
         await loadState();
       }
+    } catch {
+      setStatus({
+        type: "destructive",
+        text: "Could not confirm the change. Check your connection and refresh before trying again.",
+      });
     } finally {
       setBusy(false);
     }
@@ -120,6 +147,11 @@ export function SecurityPage() {
       }
       setStatus({ type: "success", text: "Passkey removed." });
       await loadState();
+    } catch {
+      setStatus({
+        type: "destructive",
+        text: "Could not confirm the change. Check your connection and refresh before trying again.",
+      });
     } finally {
       setBusy(false);
     }
@@ -142,6 +174,11 @@ export function SecurityPage() {
       setCurrentPassword("");
       setNewPassword("");
       setStatus({ type: "success", text: "Password updated and other sessions signed out." });
+    } catch {
+      setStatus({
+        type: "destructive",
+        text: "Could not confirm the change. Check your connection and refresh before trying again.",
+      });
     } finally {
       setBusy(false);
     }
@@ -162,14 +199,18 @@ export function SecurityPage() {
       }
       const uri = res.data.totpURI;
       const secretMatch = uri.match(/secret=([A-Z2-7]+)/i);
-      const qrSvg = await QRCode.toString(uri, { type: "svg", margin: 1, width: 180 });
+      const qrImage = await QRCode.toDataURL(uri, { margin: 4, width: 180 });
       setTotpSetup({
-        uri,
-        qrSvg,
+        qrImage,
         secret: secretMatch ? secretMatch[1] : "",
         backupCodes: res.data.backupCodes ?? [],
       });
       setTotpPassword("");
+    } catch {
+      setStatus({
+        type: "destructive",
+        text: "Could not confirm the change. Check your connection and refresh before trying again.",
+      });
     } finally {
       setBusy(false);
     }
@@ -192,6 +233,11 @@ export function SecurityPage() {
       setTotpVerifyCode("");
       setStatus({ type: "success", text: "Two-factor authentication enabled." });
       await loadState();
+    } catch {
+      setStatus({
+        type: "destructive",
+        text: "Could not confirm the change. Check your connection and refresh before trying again.",
+      });
     } finally {
       setBusy(false);
     }
@@ -218,6 +264,11 @@ export function SecurityPage() {
         type: "success",
         text: "New recovery codes generated. Previous codes are now invalid.",
       });
+    } catch {
+      setStatus({
+        type: "destructive",
+        text: "Could not confirm the change. Check your connection and refresh before trying again.",
+      });
     } finally {
       setBusy(false);
     }
@@ -237,15 +288,26 @@ export function SecurityPage() {
       setRecoveryCodes(null);
       setStatus({ type: "success", text: "Two-factor authentication disabled." });
       await loadState();
+    } catch {
+      setStatus({
+        type: "destructive",
+        text: "Could not confirm the change. Check your connection and refresh before trying again.",
+      });
     } finally {
       setBusy(false);
     }
   };
 
+  if (!ready)
+    return status ? (
+      <Alert variant={status.type}>{status.text}</Alert>
+    ) : (
+      <output>Loading security settings…</output>
+    );
   return (
     <div className="space-y-8">
       <div className="border-b border-[var(--border)] pb-4">
-        <h1 className="text-2xl font-semibold text-[var(--text)]">Security</h1>
+        <h1 className="text-3xl font-bold text-[var(--text)]">Security</h1>
         <p className="mt-1 text-sm text-[var(--muted-foreground)]">
           Manage passkeys, hardware security keys, password, and two-factor authentication.
         </p>
@@ -254,15 +316,19 @@ export function SecurityPage() {
       {status && <Alert variant={status.type}>{status.text}</Alert>}
 
       {/* Passkeys */}
-      <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-5">
+      <section className="min-w-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Fingerprint size={20} className="text-[var(--primary)]" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-[var(--text)]">Passkeys & security keys</h2>
+            <h2 className="text-lg font-semibold text-[var(--text)]">Passkeys & security keys</h2>
           </div>
           <Badge variant="primary">{passkeys.length} registered</Badge>
         </div>
 
+        <p className="mt-2 text-sm text-[var(--muted-foreground)]">
+          Use your fingerprint, face, device PIN or security key to sign in. Give each passkey a
+          name you recognize.
+        </p>
         <form
           onSubmit={handleAddPasskey}
           className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -292,7 +358,7 @@ export function SecurityPage() {
                     {pk.name ?? "Unnamed passkey"}
                   </p>
                   <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
-                    {pk.deviceType} {pk.backedUp ? "· Synced" : "· Hardware-bound"}
+                    {pk.backedUp ? "Backed up" : "Not backed up"}
                     {pk.createdAt ? ` · Added ${new Date(pk.createdAt).toLocaleDateString()}` : ""}
                   </p>
                 </div>
@@ -309,16 +375,18 @@ export function SecurityPage() {
                     <PencilSimple size={14} aria-hidden="true" />
                     <span>Rename</span>
                   </Button>
-                  <Button
+                  <ConfirmButton
                     type="button"
                     variant="ghost"
                     size="sm"
                     disabled={busy || (!hasPassword && passkeys.length <= 1)}
-                    onClick={() => handleRemovePasskey(pk.id)}
+                    action="Remove passkey"
+                    description={`You will no longer be able to sign in with ${pk.name || "this passkey"}. This does not remove it from your device.`}
+                    onConfirm={() => handleRemovePasskey(pk.id)}
                   >
                     <Trash size={14} aria-hidden="true" />
                     <span>Remove</span>
-                  </Button>
+                  </ConfirmButton>
                 </div>
               </li>
             ))}
@@ -327,11 +395,11 @@ export function SecurityPage() {
       </section>
 
       {/* Two-Factor MFA */}
-      <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-5">
+      <section id="two-factor" className="min-w-0 scroll-mt-20">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldCheck size={20} className="text-[var(--primary)]" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-[var(--text)]">Authenticator app (TOTP)</h2>
+            <h2 className="text-lg font-semibold text-[var(--text)]">Authenticator app (TOTP)</h2>
           </div>
           <Badge variant={twoFactorEnabled ? "success" : "neutral"}>
             {twoFactorEnabled ? "Enabled" : "Disabled"}
@@ -347,6 +415,7 @@ export function SecurityPage() {
               <Label htmlFor="totp-enable-pw">Confirm password to set up TOTP</Label>
               <Input
                 id="totp-enable-pw"
+                autoComplete="current-password"
                 type="password"
                 required
                 value={totpPassword}
@@ -365,10 +434,11 @@ export function SecurityPage() {
               Scan this QR code with your authenticator app, or enter the secret manually.
             </p>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div
-                className="w-fit rounded-[var(--radius)] border border-[var(--border)] bg-white p-2"
-                // biome-ignore lint/security/noDangerouslySetInnerHtml: Generated locally by qrcode SVG encoder
-                dangerouslySetInnerHTML={{ __html: totpSetup.qrSvg }}
+              <img
+                src={totpSetup.qrImage}
+                width="180"
+                height="180"
+                alt="Authenticator setup code. The same key is available as text."
               />
               <div className="space-y-2">
                 <p className="text-xs font-medium text-[var(--muted-foreground)]">Manual secret</p>
@@ -385,6 +455,7 @@ export function SecurityPage() {
                 <Label htmlFor="totp-verify-code">Verification code</Label>
                 <Input
                   id="totp-verify-code"
+                  autoComplete="one-time-code"
                   type="text"
                   inputMode="numeric"
                   required
@@ -395,7 +466,18 @@ export function SecurityPage() {
                 />
               </div>
               <Button type="submit" disabled={busy}>
-                Verify & enable
+                Verify and enable
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setTotpSetup(null);
+                  setTotpVerifyCode("");
+                }}
+              >
+                Cancel
               </Button>
             </form>
           </div>
@@ -408,7 +490,7 @@ export function SecurityPage() {
               <CopyButton value={recoveryCodes.join("\n")} label="Copy all" />
             </div>
             <p className="text-xs text-[var(--muted-foreground)]">
-              Store these codes in a password manager. Each code can be used once.
+              Save these codes in a password manager. Each works once and will not be shown again.
             </p>
             <div className="grid grid-cols-2 gap-2 font-mono text-xs sm:grid-cols-3">
               {recoveryCodes.map((c) => (
@@ -420,6 +502,9 @@ export function SecurityPage() {
                 </div>
               ))}
             </div>
+            <Button type="button" variant="outline" onClick={() => setRecoveryCodes(null)}>
+              I saved my codes
+            </Button>
           </div>
         )}
 
@@ -444,6 +529,7 @@ export function SecurityPage() {
                 <Input
                   id="mfa-disable-pw"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={disableMfaPassword}
                   onChange={(e) => setDisableMfaPassword(e.target.value)}
@@ -458,10 +544,10 @@ export function SecurityPage() {
       </section>
 
       {/* Password */}
-      <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-5">
+      <section className="min-w-0">
         <div className="flex items-center gap-2">
           <Key size={20} className="text-[var(--primary)]" aria-hidden="true" />
-          <h2 className="text-base font-semibold text-[var(--text)]">Change password</h2>
+          <h2 className="text-lg font-semibold text-[var(--text)]">Change password</h2>
         </div>
         <form onSubmit={handlePasswordChange} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -500,11 +586,15 @@ export function SecurityPage() {
 
       <Modal
         open={regenModalOpen}
-        onClose={() => setRegenModalOpen(false)}
+        onClose={() => {
+          setRegenPassword("");
+          setRegenModalOpen(false);
+        }}
         title="Regenerate recovery codes"
         description="Generating new recovery codes invalidates all unused previous codes."
       >
         <form onSubmit={handleRegenerateCodes} className="space-y-4">
+          {status?.type === "destructive" && <Alert variant="destructive">{status.text}</Alert>}
           <div className="space-y-1.5">
             <Label htmlFor="regen-codes-password">Current password</Label>
             <Input
@@ -517,7 +607,14 @@ export function SecurityPage() {
             />
           </div>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setRegenModalOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setRegenPassword("");
+                setRegenModalOpen(false);
+              }}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={busy}>
@@ -533,6 +630,7 @@ export function SecurityPage() {
         title="Rename passkey"
       >
         <form onSubmit={handleRenamePasskey} className="space-y-4">
+          {status?.type === "destructive" && <Alert variant="destructive">{status.text}</Alert>}
           <div className="space-y-1.5">
             <Label htmlFor="rename-passkey-input">Label</Label>
             <Input

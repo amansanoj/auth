@@ -2,8 +2,9 @@ import { Key } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
-import { Alert, Button, Input, Label } from "../../components/ui";
+import { Alert, Button, Label } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
+import { PasswordInput } from "./PasswordInput";
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -14,13 +15,23 @@ export function ResetPasswordPage() {
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  if (!token || searchParams.has("error")) {
+    return (
+      <AuthShell
+        title="Reset link unavailable"
+        subtitle="This link is missing, invalid or expired."
+      >
+        <Link to="/forgot-password" className="underline">
+          Request a new reset link
+        </Link>
+      </AuthShell>
+    );
+  }
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!token) {
-      setError("Missing password reset token.");
-      return;
-    }
+
     if (password.length < 12) {
       setError("Password must be at least 12 characters long.");
       return;
@@ -49,7 +60,14 @@ export function ResetPasswordPage() {
       subtitle="Resetting your password signs out existing sessions. MFA remains active."
     >
       <div className="space-y-4">
-        {error && <Alert variant="destructive">{error}</Alert>}
+        {error && (
+          <Alert variant="destructive">
+            {error}{" "}
+            <Link to="/forgot-password" className="underline">
+              Request a new link
+            </Link>
+          </Alert>
+        )}
         {done ? (
           <div className="space-y-4">
             <Alert variant="success">Your password has been updated.</Alert>
@@ -66,9 +84,8 @@ export function ResetPasswordPage() {
               <Label htmlFor="reset-password" hint="12–128 characters">
                 New password
               </Label>
-              <Input
+              <PasswordInput
                 id="reset-password"
-                type="password"
                 name="new-password"
                 autoComplete="new-password"
                 required

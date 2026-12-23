@@ -29,7 +29,7 @@ export function ActivityPage() {
   return (
     <div className="space-y-6">
       <div className="border-b border-[var(--border)] pb-4">
-        <h1 className="text-2xl font-semibold text-[var(--text)]">Activity</h1>
+        <h1 className="text-3xl font-bold text-[var(--text)]">Activity</h1>
         <p className="mt-1 text-sm text-[var(--muted-foreground)]">
           Recent authentication, credential, and authorization events.
         </p>
@@ -38,12 +38,12 @@ export function ActivityPage() {
       {error && <Alert variant="destructive">{error}</Alert>}
       {loading ? (
         <p className="text-sm text-[var(--muted-foreground)]">Loading activity...</p>
-      ) : events.length === 0 ? (
+      ) : error ? null : events.length === 0 ? (
         <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-6 text-sm text-[var(--muted-foreground)]">
           No security events recorded yet.
         </div>
       ) : (
-        <ul className="divide-y divide-[var(--border)] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)]">
+        <ul className="divide-y divide-[var(--border)]">
           {events.map((ev) => (
             <li key={ev.id} className="flex items-start gap-3 p-4">
               <ClockCounterClockwise
@@ -54,7 +54,7 @@ export function ActivityPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-medium text-[var(--text)]">{ev.description}</p>
-                  <Badge variant="neutral">{ev.eventType}</Badge>
+                  <Badge variant="neutral">{ev.eventType.replaceAll("_", " ")}</Badge>
                 </div>
                 <p className="mt-1 font-mono text-xs text-[var(--muted-foreground)]">
                   {new Date(ev.createdAt).toLocaleString()}

@@ -5,13 +5,13 @@ description: Account, administrative, health, and policy endpoints.
 
 Custom Worker endpoints supplement Better Auth's `/api/auth/*` surface.
 
-## Public Endpoints
+## Public endpoints
 
 - `GET /health` — Service health check (`{ status: "ok", service: "auth", timestamp }`).
-- `GET /api/policy` — Returns `{ registrationPolicy, ownerBootstrapAvailable }`.
+- `GET /api/policy` — Returns `{ registrationPolicy, ownerBootstrapAvailable, ownerVerificationPending }`.
 - `GET /api/oauth/consent-context` — Verifies signed OAuth query parameters and returns client metadata.
 
-## Authenticated Account Endpoints (`/api/account/*`)
+## Account endpoints
 
 - `GET /api/account/overview` — Profile, authentication methods, counts, and reauth status.
 - `POST /api/account/reauth` — Step-up password verification.
@@ -20,11 +20,13 @@ Custom Worker endpoints supplement Better Auth's `/api/auth/*` surface.
 - `GET /api/account/grants`, `DELETE /api/account/grants/:clientId`
 - `GET /api/account/activity`, `GET /api/account/export`
 
-## Administrator Endpoints (`/api/admin/*`)
+## Administrator endpoints
 
 Require `role === "admin"` plus recent authentication for mutations:
 
-- `GET / POST / PATCH / DELETE /api/admin/clients`
+- `GET /api/admin/policy`
+- `GET /api/admin/clients`, `POST /api/admin/clients`
+- `PATCH /api/admin/clients/:clientId`, `DELETE /api/admin/clients/:clientId`
 - `POST /api/admin/clients/:clientId/rotate-secret`
-- `GET / POST / DELETE /api/admin/resources`
-- `GET / POST / DELETE /api/admin/invitations`
+- `GET /api/admin/resources`, `POST /api/admin/resources`, `DELETE /api/admin/resources/:id`
+- `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/:id`
