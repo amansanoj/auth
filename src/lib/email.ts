@@ -1,4 +1,7 @@
-import type { Env } from "../env";
+import type { EmailAddress, Env } from "../env";
+
+export const DEFAULT_EMAIL_FROM_ADDRESS = "auth@mail.amansanoj.com";
+export const DEFAULT_EMAIL_FROM_NAME = "Auth";
 
 export interface EmailPayload {
   to: string;
@@ -12,7 +15,7 @@ export interface EmailPayload {
 
 export interface CapturedEmail {
   to: string;
-  from: string;
+  from: EmailAddress;
   subject: string;
   html: string;
   text: string;
@@ -28,6 +31,14 @@ export function clearCapturedTestEmails(): void {
   testEmailSink.length = 0;
 }
 
+export function resolveSenderConfig(
+  env: Pick<Env, "EMAIL_FROM_ADDRESS" | "EMAIL_FROM_NAME">,
+): EmailAddress {
+  const email = env.EMAIL_FROM_ADDRESS?.trim() || DEFAULT_EMAIL_FROM_ADDRESS;
+  const name = env.EMAIL_FROM_NAME?.trim() || DEFAULT_EMAIL_FROM_NAME;
+  return { email, name };
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -38,20 +49,28 @@ function escapeHtml(value: string): string {
 }
 
 function renderEmailHtml(payload: EmailPayload): string {
+  const subject = escapeHtml(payload.subject);
   const heading = escapeHtml(payload.heading);
   const body = escapeHtml(payload.body).replaceAll("\n", "<br />");
   const footnote = escapeHtml(
-    payload.footnote ?? "If you did not initiate this request, you can safely ignore this message.",
+    payload.footnote ?? "If you did not request this email, you can safely ignore it.",
   );
+  const preheader = escapeHtml(payload.body.slice(0, 120));
+
   const actionBlock =
     payload.actionLabel && payload.actionUrl
-      ? `<p style="margin:24px 0;">
-          <a href="${escapeHtml(payload.actionUrl)}" style="display:inline-block;background:#263450;color:#fafafa;text-decoration:none;font-weight:500;font-size:14px;padding:10px 18px;border-radius:6px;">
-            ${escapeHtml(payload.actionLabel)}
-          </a>
-        </p>
-        <p style="margin:0 0 16px;font-size:12px;color:#666666;word-break:break-all;">
-          Or open: <a href="${escapeHtml(payload.actionUrl)}" style="color:#263450;">${escapeHtml(payload.actionUrl)}</a>
+      ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0 20px;">
+          <tr>
+            <td style="border-radius:6px;background-color:#263450;">
+              <a href="${escapeHtml(payload.actionUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 20px;font-family:'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.2;color:#fafafa;text-decoration:none;border-radius:6px;">
+                ${escapeHtml(payload.actionLabel)}
+              </a>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:0 0 16px;font-family:'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#52525b;">
+          If the button does not work, copy and open this link:<br />
+          <a href="${escapeHtml(payload.actionUrl)}" style="font-family:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;color:#263450;word-break:break-all;text-decoration:underline;">${escapeHtml(payload.actionUrl)}</a>
         </p>`
       : "";
 
@@ -60,22 +79,41 @@ function renderEmailHtml(payload: EmailPayload): string {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>${escapeHtml(payload.subject)}</title>
+    <meta name="color-scheme" content="light" />
+    <title>${subject}</title>
   </head>
-  <body style="margin:0;padding:32px 16px;background:#fafafa;color:#1a1a1a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.55;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #d4d4d4;border-radius:8px;">
+  <body style="margin:0;padding:0;background-color:#fafafa;color:#1a1a1a;font-family:'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${preheader}</div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#fafafa;padding:32px 16px;">
       <tr>
-        <td style="padding:24px 28px;border-bottom:1px solid #e5e5e5;">
-          <span style="display:inline-block;font-size:15px;font-weight:600;color:#263450;letter-spacing:-0.01em;">Auth</span>
-          <span style="display:inline-block;width:6px;height:6px;border-radius:999px;background:#f0a133;margin-left:6px;vertical-align:middle;"></span>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:28px;">
-          <h1 style="margin:0 0 12px;font-size:20px;font-weight:600;color:#1a1a1a;letter-spacing:-0.02em;">${heading}</h1>
-          <p style="margin:0 0 16px;font-size:14px;color:#3f3f46;">${body}</p>
-          ${actionBlock}
-          <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e5e5e5;font-size:12px;color:#666666;">${footnote}</p>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #d4d4d4;border-radius:8px;overflow:hidden;">
+            <tr>
+              <td style="height:4px;background-color:#263450;font-size:0;line-height:0;">&nbsp;</td>
+            </tr>
+            <tr>
+              <td style="padding:20px 28px;border-bottom:1px solid #e5e5e5;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td style="font-family:'Instrument Sans','Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;color:#263450;letter-spacing:-0.02em;">
+                      Auth
+                    </td>
+                    <td align="right" style="width:16px;">
+                      <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background-color:#f0a133;"></span>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px;">
+                <h1 style="margin:0 0 12px;font-family:'Instrument Sans','Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:600;line-height:1.25;color:#1a1a1a;letter-spacing:-0.02em;">${heading}</h1>
+                <p style="margin:0 0 16px;font-family:'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#3f3f46;">${body}</p>
+                ${actionBlock}
+                <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e5e5e5;font-family:'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#52525b;">${footnote}</p>
+              </td>
+            </tr>
+          </table>
         </td>
       </tr>
     </table>
@@ -90,15 +128,21 @@ function renderEmailText(payload: EmailPayload): string {
   }
   parts.push(
     "",
-    payload.footnote ?? "If you did not initiate this request, you can safely ignore this message.",
+    payload.footnote ?? "If you did not request this email, you can safely ignore it.",
   );
   return parts.join("\n");
 }
 
+export function renderTransactionalEmail(payload: EmailPayload): { html: string; text: string } {
+  return {
+    html: renderEmailHtml(payload),
+    text: renderEmailText(payload),
+  };
+}
+
 export async function sendTransactionalEmail(env: Env, payload: EmailPayload): Promise<void> {
-  const from = env.EMAIL_FROM ?? "Auth <auth@amansanoj.com>";
-  const html = renderEmailHtml(payload);
-  const text = renderEmailText(payload);
+  const from = resolveSenderConfig(env);
+  const { html, text } = renderTransactionalEmail(payload);
 
   const isProductionOrigin = (env.AUTH_BASE_URL ?? "").startsWith("https://auth.amansanoj.com");
   if (env.ENVIRONMENT === "test" && !isProductionOrigin) {
@@ -117,29 +161,5 @@ export async function sendTransactionalEmail(env: Env, payload: EmailPayload): P
     return;
   }
 
-  if (env.RESEND_API_KEY) {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [payload.to],
-        subject: payload.subject,
-        html,
-        text,
-      }),
-    });
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      throw new Error(`Email delivery failed (${res.status}): ${detail}`);
-    }
-    return;
-  }
-
-  throw new Error(
-    "No transactional email transport configured. Configure Cloudflare EMAIL binding or RESEND_API_KEY.",
-  );
+  throw new Error("Cloudflare EMAIL binding is not configured for transactional email delivery.");
 }

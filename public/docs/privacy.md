@@ -14,7 +14,7 @@ Auth minimizes data collection and never uses third-party analytics or social lo
 
 - **Google Fonts:** Browser loads `Instrument Sans`, `Geist`, and `Geist Mono` from `fonts.googleapis.com` / `fonts.gstatic.com`.
 - **Breach Screening:** Password registration/change sends only the first 5 hex characters of the SHA-1 hash to `api.pwnedpasswords.com` (never the password or full hash).
-- **Transactional Email:** Verification and password reset links are sent via Cloudflare `send_email` (or `RESEND_API_KEY` if configured).
+- **Transactional Email:** Verification and password reset links are sent via Cloudflare Email Sending (`EMAIL` binding) from `auth@mail.amansanoj.com`.
 
 ## Export & Deletion
 

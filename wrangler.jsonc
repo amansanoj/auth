@@ -62,7 +62,9 @@
   "vars": {
     "ENVIRONMENT": "production",
     "AUTH_BASE_URL": "https://auth.amansanoj.com",
-    "REGISTRATION_POLICY": "owner_only"
+    "REGISTRATION_POLICY": "owner_only",
+    "EMAIL_FROM_ADDRESS": "auth@mail.amansanoj.com",
+    "EMAIL_FROM_NAME": "Auth"
   },
   "env": {
     "e2e": {
@@ -80,7 +82,9 @@
         "AUTH_BASE_URL": "http://localhost:8799",
         "BETTER_AUTH_SECRET": "auth-local-test-secret-at-least-32-bytes-long",
         "REGISTRATION_POLICY": "owner_only",
-        "OWNER_BOOTSTRAP_EMAIL": "e2e-owner@example.com"
+        "OWNER_BOOTSTRAP_EMAIL": "e2e-owner@example.com",
+        "EMAIL_FROM_ADDRESS": "auth@mail.amansanoj.com",
+        "EMAIL_FROM_NAME": "Auth"
       }
     }
   }

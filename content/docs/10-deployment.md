@@ -9,6 +9,7 @@ Auth deploys via Cloudflare's native Git integration on `main`.
 
 - **Worker:** `auth` (`auth.amansanoj.com`)
 - **Database:** Cloudflare D1 (`auth-db`)
+- **Transactional Email:** Cloudflare Email Sending (`EMAIL` binding) using structured sender `Auth <auth@mail.amansanoj.com>` (`EMAIL_FROM_ADDRESS` and `EMAIL_FROM_NAME` in `wrangler.jsonc`)
 - **Build pipeline:** `bun install --frozen-lockfile && bun run typecheck && bun test && bun run build`
 - **Deploy command:** `bunx wrangler deploy`
 
@@ -16,4 +17,3 @@ Auth deploys via Cloudflare's native Git integration on `main`.
 
 - `BETTER_AUTH_SECRET` — Encrypts session signatures and JWKS private keys.
 - `OWNER_BOOTSTRAP_EMAIL` — Used only during initial owner bootstrap before an admin exists.
-- `RESEND_API_KEY` (optional) — Fallback transactional email provider if Cloudflare `send_email` is restricted on the Free plan.

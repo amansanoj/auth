@@ -3,6 +3,13 @@ import { drizzle } from "drizzle-orm/d1";
 import { getPlatformProxy } from "wrangler";
 import * as schema from "../src/db/schema";
 import type { Env } from "../src/env";
+import {
+  DEFAULT_EMAIL_FROM_ADDRESS,
+  DEFAULT_EMAIL_FROM_NAME,
+  renderTransactionalEmail,
+  resolveSenderConfig,
+  sendTransactionalEmail,
+} from "../src/lib/email";
 import { isRecentlyAuthenticated } from "../src/lib/reauth";
 import { evaluateRegistration, getRegistrationPolicy } from "../src/lib/registration-policy";
 import {
@@ -159,5 +166,56 @@ describe("Unit: security & policy validators", () => {
     expect(validateResourceUri("https://parts.amansanoj.com/mcp").valid).toBe(true);
     expect(validateResourceUri("https://parts.amansanoj.com/mcp#frag").valid).toBe(false);
     expect(validateResourceUri("http://parts.amansanoj.com/mcp").valid).toBe(false);
+  });
+
+  it("resolves structured Cloudflare sender config and renders Brand email templates", async () => {
+    const defaultSender = resolveSenderConfig({});
+    expect(defaultSender).toEqual({
+      email: DEFAULT_EMAIL_FROM_ADDRESS,
+      name: DEFAULT_EMAIL_FROM_NAME,
+    });
+    expect(defaultSender.email).toBe("auth@mail.amansanoj.com");
+    expect(defaultSender.name).toBe("Auth");
+
+    const { html, text } = renderTransactionalEmail({
+      to: "owner@example.com",
+      subject: "Verify your Auth email address",
+      heading: "Verify your email",
+      body: "Confirm your email address.",
+      actionLabel: "Verify email",
+      actionUrl: "https://auth.amansanoj.com/verify-email?token=abc",
+    });
+    expect(html).toContain("#263450");
+    expect(html).toContain("#f0a133");
+    expect(html).toContain("Verify your email");
+    expect(text).toContain("Verify email: https://auth.amansanoj.com/verify-email?token=abc");
+
+    const sentMessages: unknown[] = [];
+    await sendTransactionalEmail(
+      {
+        DB: {} as D1Database,
+        ENVIRONMENT: "production",
+        AUTH_BASE_URL: "https://auth.amansanoj.com",
+        EMAIL_FROM_ADDRESS: "auth@mail.amansanoj.com",
+        EMAIL_FROM_NAME: "Auth",
+        EMAIL: {
+          send: async (msg) => {
+            sentMessages.push(msg);
+            return { messageId: "test-msg-1" };
+          },
+        },
+      },
+      {
+        to: "owner@example.com",
+        subject: "Test",
+        heading: "Test",
+        body: "Body",
+      },
+    );
+    expect(sentMessages.length).toBe(1);
+    expect((sentMessages[0] as { from: { email: string; name: string } }).from).toEqual({
+      email: "auth@mail.amansanoj.com",
+      name: "Auth",
+    });
   });
 });

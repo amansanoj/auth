@@ -10,7 +10,7 @@ Cloudflare Workers Free enforces a 10ms CPU limit per invocation. While warm met
 
 ## Transactional Email Delivery
 
-Cloudflare's `send_email` binding on the Free plan is restricted to verified destination addresses (`E_RECIPIENT_PLAN_RESTRICTED` for arbitrary external recipients). For non-owner accounts, configure `RESEND_API_KEY` or upgrade to Workers Paid.
+Auth sends transactional emails through Cloudflare Email Sending (`EMAIL` binding) from `Auth <auth@mail.amansanoj.com>`. On the Workers Free plan, destination addresses must be approved in Cloudflare Email Sending. If an owner account was created before email sending was verified, use `/verify-email` to resend the verification link without recreating the account.
 
 ## Invalid Consent Request
 

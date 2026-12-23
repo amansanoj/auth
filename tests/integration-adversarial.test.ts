@@ -287,11 +287,33 @@ describe("Integration & Adversarial Security", () => {
       );
       expect(missingOriginCsrf.status).toBe(403);
 
-      // 14. Owner bootstrap locked once admin exists
+      // 14. Owner bootstrap locked once admin exists, and unverified admin exposes ownerVerificationPending
       const policyRes = await app.request("http://localhost:8787/api/policy", {}, env);
       expect(policyRes.status).toBe(200);
-      const policyJson = (await policyRes.json()) as { ownerBootstrapAvailable: boolean };
+      const policyJson = (await policyRes.json()) as {
+        ownerBootstrapAvailable: boolean;
+        ownerVerificationPending: boolean;
+      };
       expect(policyJson.ownerBootstrapAvailable).toBe(false);
+      expect(policyJson.ownerVerificationPending).toBe(true);
+
+      // Resending verification email for unverified owner works without deleting the account
+      const resendRes = await app.request(
+        "http://localhost:8787/api/auth/send-verification-email",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "http://localhost:8787",
+          },
+          body: JSON.stringify({
+            email: "owner-int@example.com",
+            callbackURL: "http://localhost:8787/verify-email",
+          }),
+        },
+        env,
+      );
+      expect(resendRes.status).toBe(200);
 
       // 15. Final admin deletion blocked
       const deleteFinalAdmin = await app.request(
@@ -374,10 +396,10 @@ describe("Integration & Adversarial Security", () => {
       // 17. Email failure fails closed in production mode
       await expect(
         sendTransactionalEmail(
-          { ...env, ENVIRONMENT: "production", EMAIL: undefined, RESEND_API_KEY: undefined },
+          { ...env, ENVIRONMENT: "production", EMAIL: undefined },
           { to: "user@example.com", subject: "Test", heading: "Test", body: "Test" },
         ),
-      ).rejects.toThrow("No transactional email transport configured");
+      ).rejects.toThrow("Cloudflare EMAIL binding is not configured");
 
       void getCapturedTestEmails;
     } finally {

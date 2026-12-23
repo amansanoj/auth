@@ -10,7 +10,7 @@ import * as schema from "./db/schema";
 import { oauthClient } from "./db/schema";
 import type { Env } from "./env";
 import { createAuth } from "./lib/auth";
-import { getRegistrationPolicy, isOwnerBootstrapAvailable } from "./lib/registration-policy";
+import { getOwnerBootstrapState, getRegistrationPolicy } from "./lib/registration-policy";
 import { accountRoutes } from "./routes/account";
 import { adminRoutes } from "./routes/admin";
 
@@ -133,10 +133,10 @@ export function createApp() {
 
   app.get("/api/policy", async (c) => {
     const db = drizzle(c.env.DB, { schema });
-    const ownerBootstrapAvailable = await isOwnerBootstrapAvailable(c.env, db);
+    const state = await getOwnerBootstrapState(c.env, db);
     return c.json({
       registrationPolicy: getRegistrationPolicy(c.env),
-      ownerBootstrapAvailable,
+      ...state,
     });
   });
 

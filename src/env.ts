@@ -4,17 +4,22 @@ export interface RateLimitBinding {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
+export interface EmailAddress {
+  name: string;
+  email: string;
+}
+
 export interface SendEmailMessage {
-  to: string | string[];
-  from: string;
+  to: string | EmailAddress | (string | EmailAddress)[];
+  from: string | EmailAddress;
   subject: string;
   html?: string;
   text?: string;
-  replyTo?: string;
+  replyTo?: string | EmailAddress;
 }
 
 export interface SendEmailBinding {
-  send(message: SendEmailMessage): Promise<void>;
+  send(message: SendEmailMessage): Promise<{ messageId?: string } | undefined>;
 }
 
 export interface Env {
@@ -30,6 +35,6 @@ export interface Env {
   REGISTRATION_POLICY?: string;
   OWNER_BOOTSTRAP_EMAIL?: string;
   APPROVED_EMAILS?: string;
-  RESEND_API_KEY?: string;
-  EMAIL_FROM?: string;
+  EMAIL_FROM_ADDRESS?: string;
+  EMAIL_FROM_NAME?: string;
 }

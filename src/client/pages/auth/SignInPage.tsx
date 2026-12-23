@@ -18,6 +18,7 @@ export function SignInPage() {
   const [error, setError] = useState<string | null>(null);
   const [policy, setPolicy] = useState<string>("owner_only");
   const [ownerBootstrapAvailable, setOwnerBootstrapAvailable] = useState(false);
+  const [ownerVerificationPending, setOwnerVerificationPending] = useState(false);
 
   const hasOAuthContext = searchParams.has("client_id") && searchParams.has("sig");
   const oauthQuery = searchParams.get("oauth_query");
@@ -27,11 +28,16 @@ export function SignInPage() {
     fetch("/api/policy")
       .then(
         (r) =>
-          r.json() as Promise<{ registrationPolicy?: string; ownerBootstrapAvailable?: boolean }>,
+          r.json() as Promise<{
+            registrationPolicy?: string;
+            ownerBootstrapAvailable?: boolean;
+            ownerVerificationPending?: boolean;
+          }>,
       )
       .then((d) => {
         if (d.registrationPolicy) setPolicy(d.registrationPolicy);
         setOwnerBootstrapAvailable(Boolean(d.ownerBootstrapAvailable));
+        setOwnerVerificationPending(Boolean(d.ownerVerificationPending));
       })
       .catch(() => {});
   }, []);
@@ -116,7 +122,17 @@ export function SignInPage() {
       <div className="space-y-5">
         {error && (
           <div id="signin-error">
-            <Alert variant="destructive">{error}</Alert>
+            <Alert variant="destructive">
+              <span>{error}</span>
+              {error.toLowerCase().includes("verif") && (
+                <>
+                  {" "}
+                  <Link to="/verify-email" className="font-medium underline">
+                    Resend verification email
+                  </Link>
+                </>
+              )}
+            </Alert>
           </div>
         )}
 
@@ -207,6 +223,16 @@ export function SignInPage() {
                 Registration is restricted.{" "}
                 <Link to="/register" className="font-medium text-[var(--primary)] hover:underline">
                   Owner bootstrap
+                </Link>
+              </span>
+            ) : ownerVerificationPending ? (
+              <span>
+                Email verification pending.{" "}
+                <Link
+                  to="/verify-email"
+                  className="font-medium text-[var(--primary)] hover:underline"
+                >
+                  Resend verification link
                 </Link>
               </span>
             ) : (

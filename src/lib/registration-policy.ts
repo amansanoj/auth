@@ -36,6 +36,22 @@ export async function isOwnerBootstrapAvailable(
   return !(await hasExistingAdmin(db));
 }
 
+export async function getOwnerBootstrapState(
+  env: Env,
+  db: DrizzleD1Database<typeof schema>,
+): Promise<{ ownerBootstrapAvailable: boolean; ownerVerificationPending: boolean }> {
+  const admins = await db
+    .select({ id: userTable.id, emailVerified: userTable.emailVerified })
+    .from(userTable)
+    .where(eq(userTable.role, "admin"));
+  const hasAdmin = admins.length > 0;
+  const hasVerifiedAdmin = admins.some((a) => Boolean(a.emailVerified));
+  return {
+    ownerBootstrapAvailable: Boolean(env.OWNER_BOOTSTRAP_EMAIL?.trim()) && !hasAdmin,
+    ownerVerificationPending: hasAdmin && !hasVerifiedAdmin,
+  };
+}
+
 export function getApprovedEmails(env: Env): Set<string> {
   const set = new Set<string>();
   if (env.OWNER_BOOTSTRAP_EMAIL) {
