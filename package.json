@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "bunx biome check src tests",
     "test": "bun test",
-    "test:e2e": "bun tests/browser-e2e.spec.ts",
+    "test:e2e": "bun tests/browser-e2e.ts",
     "db:generate": "bunx drizzle-kit generate",
     "db:migrate:local": "echo y | WRANGLER_HIDE_BANNER=true bunx wrangler d1 migrations apply auth-db --local",
     "db:migrate:remote": "WRANGLER_HIDE_BANNER=true bunx wrangler d1 migrations apply auth-db --remote"

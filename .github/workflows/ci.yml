@@ -33,3 +33,9 @@ jobs:
 
       - name: Build production bundle
         run: bun run build
+
+      - name: Install Playwright Chromium
+        run: bunx playwright install chromium --with-deps
+
+      - name: Run browser E2E and Axe tests
+        run: bun run test:e2e
