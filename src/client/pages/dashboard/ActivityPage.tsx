@@ -10,6 +10,7 @@ interface EventItem {
   description: string;
   ipAddress: string | null;
   userAgent: string | null;
+  metadata?: Record<string, unknown> | null;
   createdAt: string;
 }
 
@@ -91,6 +92,14 @@ export function ActivityPage() {
                                 </dd>
                                 <dt>Event</dt>
                                 <dd>{ev.description}</dd>
+                                {typeof ev.metadata?.clientId === "string" && (
+                                  <>
+                                    <dt>Client ID</dt>
+                                    <dd>
+                                      <code>{ev.metadata.clientId}</code>
+                                    </dd>
+                                  </>
+                                )}
                                 {ev.userAgent && (
                                   <>
                                     <dt>Browser details</dt>

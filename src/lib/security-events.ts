@@ -23,6 +23,8 @@ export type SecurityEventType =
   | "oauth_consent_granted"
   | "oauth_consent_revoked"
   | "account_exported"
+  | "avatar_updated"
+  | "avatar_removed"
   | "admin_client_created"
   | "admin_client_updated"
   | "admin_client_secret_rotated"

@@ -1,16 +1,36 @@
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import type * as schema from "../db/schema";
 import { invitation, user as userTable } from "../db/schema";
 import type { Env, RegistrationPolicy } from "../env";
+import { getPlatformSettings } from "./platform-settings";
 import { normalizeEmail, sha256Hex } from "./security";
 
 export function getRegistrationPolicy(env: Env): RegistrationPolicy {
   const raw = (env.REGISTRATION_POLICY ?? "owner_only").trim().toLowerCase();
-  if (raw === "allowlist" || raw === "invite_only" || raw === "public" || raw === "owner_only") {
+  if (
+    raw === "allowlist" ||
+    raw === "invite_only" ||
+    raw === "public" ||
+    raw === "owner_only" ||
+    raw === "closed"
+  ) {
     return raw;
   }
   return "owner_only";
+}
+
+export async function resolveEffectiveRegistrationPolicy(
+  env: Env,
+  db: DrizzleD1Database<typeof schema>,
+): Promise<RegistrationPolicy> {
+  const envPolicy = getRegistrationPolicy(env);
+  if (envPolicy === "allowlist") return "allowlist";
+  const settings = await getPlatformSettings(db, env);
+  if (settings.registrationPolicy === "closed" && envPolicy === "owner_only") {
+    return "owner_only";
+  }
+  return settings.registrationPolicy;
 }
 
 export function isOwnerEmail(env: Env, email: string): boolean {
@@ -23,7 +43,7 @@ export async function hasExistingAdmin(db: DrizzleD1Database<typeof schema>): Pr
   const [admin] = await db
     .select({ id: userTable.id })
     .from(userTable)
-    .where(eq(userTable.role, "admin"))
+    .where(inArray(userTable.role, ["admin", "superadmin"]))
     .limit(1);
   return Boolean(admin);
 }
@@ -43,7 +63,7 @@ export async function getOwnerBootstrapState(
   const admins = await db
     .select({ id: userTable.id, emailVerified: userTable.emailVerified })
     .from(userTable)
-    .where(eq(userTable.role, "admin"));
+    .where(inArray(userTable.role, ["admin", "superadmin"]));
   const hasAdmin = admins.length > 0;
   const hasVerifiedAdmin = admins.some((a) => Boolean(a.emailVerified));
   return {
@@ -68,7 +88,7 @@ export function getApprovedEmails(env: Env): Set<string> {
 
 export interface RegistrationCheckResult {
   allowed: boolean;
-  role: "admin" | "user";
+  role: "superadmin" | "admin" | "user";
   reason?: string;
   invitationId?: string;
 }
@@ -80,15 +100,15 @@ export async function evaluateRegistration(
   inviteToken?: string | null,
 ): Promise<RegistrationCheckResult> {
   const email = normalizeEmail(rawEmail);
-  const policy = getRegistrationPolicy(env);
+  const policy = await resolveEffectiveRegistrationPolicy(env, db);
 
-  // One-time owner bootstrap: only permitted when no admin exists yet.
+  // One-time owner bootstrap: only permitted when no admin/superadmin exists yet.
   if (isOwnerEmail(env, email)) {
     const adminExists = await hasExistingAdmin(db);
     if (!adminExists) {
-      return { allowed: true, role: "admin" };
+      return { allowed: true, role: "superadmin" };
     }
-    if (policy === "owner_only") {
+    if (policy === "owner_only" || policy === "closed") {
       return {
         allowed: false,
         role: "user",
@@ -97,11 +117,11 @@ export async function evaluateRegistration(
     }
   }
 
-  if (policy === "owner_only") {
+  if (policy === "owner_only" || policy === "closed") {
     return {
       allowed: false,
       role: "user",
-      reason: "Registration is currently restricted to the platform owner.",
+      reason: "Registration is currently closed.",
     };
   }
 
@@ -150,7 +170,7 @@ export async function evaluateRegistration(
 
     return {
       allowed: true,
-      role: inv.role === "admin" ? "admin" : "user",
+      role: inv.role === "superadmin" ? "superadmin" : inv.role === "admin" ? "admin" : "user",
       invitationId: inv.id,
     };
   }

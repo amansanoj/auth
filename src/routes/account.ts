@@ -14,7 +14,15 @@ import {
 } from "../db/schema";
 import type { Env } from "../env";
 import { createAuth } from "../lib/auth";
+import {
+  MAX_AVATAR_BYTES,
+  buildAvatarPublicUrl,
+  createAvatarObjectKey,
+  extractOwnedAvatarKey,
+  validateAvatarBytes,
+} from "../lib/avatar";
 import { oauthList } from "../lib/oauth-list";
+import { getPlatformSettings } from "../lib/platform-settings";
 import { getReauthRemainingSeconds, isRecentlyAuthenticated } from "../lib/reauth";
 import { verifySameOriginCsrf } from "../lib/security";
 import { listSecurityEvents, logSecurityEvent } from "../lib/security-events";
@@ -78,6 +86,7 @@ accountRoutes.get("/overview", async (c) => {
       id: ctx.user.id,
       name: ctx.user.name,
       email: ctx.user.email,
+      image: ctx.user.image ?? null,
       emailVerified: ctx.user.emailVerified,
       role: (ctx.user as { role?: string }).role ?? "user",
       twoFactorEnabled: Boolean((ctx.user as { twoFactorEnabled?: boolean }).twoFactorEnabled),
@@ -334,13 +343,105 @@ accountRoutes.delete("/grants/:clientId", async (c) => {
   await logSecurityEvent(db, {
     userId: ctx.user.id,
     eventType: "oauth_consent_revoked",
-    description: `Revoked application authorization for client ${clientId}`,
+    description: "Revoked application authorization",
     ipAddress: c.req.header("cf-connecting-ip"),
     userAgent: c.req.header("user-agent"),
     metadata: { clientId },
   });
 
   return c.json({ ok: true });
+});
+
+accountRoutes.post("/avatar", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+  if (!c.env.AVATARS) {
+    return c.json({ error: "Avatar storage is not configured." }, 503);
+  }
+
+  let rawBytes: Uint8Array;
+  const contentType = c.req.header("content-type") ?? "";
+  if (contentType.includes("multipart/form-data")) {
+    const formData = await c.req.formData().catch(() => null);
+    const file = formData?.get("file");
+    if (!(file instanceof File)) {
+      return c.json({ error: "Image file is required." }, 400);
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      return c.json({ error: "Image must be 1 MB or smaller." }, 413);
+    }
+    rawBytes = new Uint8Array(await file.arrayBuffer());
+  } else {
+    const buf = await c.req.arrayBuffer();
+    if (buf.byteLength > MAX_AVATAR_BYTES) {
+      return c.json({ error: "Image must be 1 MB or smaller." }, 413);
+    }
+    rawBytes = new Uint8Array(buf);
+  }
+
+  const validated = validateAvatarBytes(rawBytes);
+  if (!validated) {
+    return c.json({ error: "Upload a valid PNG, JPEG, or WebP image (max 1 MB)." }, 400);
+  }
+
+  const baseURL = c.env.AUTH_BASE_URL ?? "https://auth.amansanoj.com";
+  const key = createAvatarObjectKey(ctx.user.id, validated.ext);
+  await c.env.AVATARS.put(key, validated.bytes, {
+    httpMetadata: {
+      contentType: validated.contentType,
+      cacheControl: "public, max-age=31536000, immutable",
+    },
+  });
+
+  const db = drizzle(c.env.DB, { schema });
+  const oldKey = extractOwnedAvatarKey(ctx.user.image, ctx.user.id, baseURL);
+  const newUrl = buildAvatarPublicUrl(baseURL, key);
+  await db
+    .update(userTable)
+    .set({ image: newUrl, updatedAt: new Date() })
+    .where(eq(userTable.id, ctx.user.id));
+
+  if (oldKey && oldKey !== key) {
+    await c.env.AVATARS.delete(oldKey).catch(() => {});
+  }
+
+  await logSecurityEvent(db, {
+    userId: ctx.user.id,
+    eventType: "avatar_updated",
+    description: "Updated profile picture",
+    ipAddress: c.req.header("cf-connecting-ip"),
+    userAgent: c.req.header("user-agent"),
+  });
+
+  return c.json({ image: newUrl });
+});
+
+accountRoutes.delete("/avatar", async (c) => {
+  const ctx = await requireSession(c.env, c.req.raw);
+  if (!ctx) return c.json({ error: "Unauthorized" }, 401);
+
+  const baseURL = c.env.AUTH_BASE_URL ?? "https://auth.amansanoj.com";
+  const oldKey = extractOwnedAvatarKey(ctx.user.image, ctx.user.id, baseURL);
+  const db = drizzle(c.env.DB, { schema });
+
+  await db
+    .update(userTable)
+    .set({ image: null, updatedAt: new Date() })
+    .where(eq(userTable.id, ctx.user.id));
+
+  if (oldKey && c.env.AVATARS) {
+    await c.env.AVATARS.delete(oldKey).catch(() => {});
+  }
+
+  await logSecurityEvent(db, {
+    userId: ctx.user.id,
+    eventType: "avatar_removed",
+    description: "Removed profile picture",
+    ipAddress: c.req.header("cf-connecting-ip"),
+    userAgent: c.req.header("user-agent"),
+  });
+
+  return c.json({ image: null });
 });
 
 accountRoutes.post("/reauth", async (c) => {
@@ -365,6 +466,7 @@ accountRoutes.post("/reauth", async (c) => {
   }
 
   const db = drizzle(c.env.DB, { schema });
+  const settings = await getPlatformSettings(db, c.env);
   await db
     .update(sessionTable)
     .set({ createdAt: new Date(), updatedAt: new Date() })
@@ -374,7 +476,7 @@ accountRoutes.post("/reauth", async (c) => {
     ok: true,
     reauth: {
       recent: true,
-      remainingSeconds: 600,
+      remainingSeconds: settings.reauthWindowSeconds,
     },
   });
 });
@@ -389,6 +491,7 @@ accountRoutes.get("/export", async (c) => {
       id: userTable.id,
       name: userTable.name,
       email: userTable.email,
+      image: userTable.image,
       emailVerified: userTable.emailVerified,
       role: userTable.role,
       twoFactorEnabled: userTable.twoFactorEnabled,

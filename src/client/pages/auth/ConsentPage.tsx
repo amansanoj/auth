@@ -114,14 +114,14 @@ function ConsentRequest({ search, retry }: { search: string; retry: () => void }
   const renderScopeRow = (scope: string) => {
     const isWrite = scope.endsWith(":write");
     return (
-      <li key={scope} className="panel-row flex-col items-start gap-1">
+      <li key={scope} className="py-2.5">
         <div className="flex w-full items-center justify-between gap-2">
           <span className="text-sm text-[var(--text)]">
             {SCOPE_LABELS[scope]?.description ?? "Application-specific permission"}
           </span>
           {isWrite && <Badge variant="secondary">Write</Badge>}
         </div>
-        <code className="text-xs text-[var(--muted-foreground)]">{scope}</code>
+        <code className="block mt-0.5 text-xs text-[var(--muted-foreground)]">{scope}</code>
       </li>
     );
   };
@@ -129,7 +129,7 @@ function ConsentRequest({ search, retry }: { search: string; retry: () => void }
   return (
     <AuthShell title="Authorize application">
       <div className="space-y-5 text-sm [overflow-wrap:anywhere]">
-        <div className="panel p-4 space-y-1">
+        <div className="border-b border-[var(--hairline)] pb-4 space-y-1">
           <p className="text-sm text-[var(--text)]">
             <strong>
               <bdi>{client.name || client.clientId}</bdi>
@@ -150,9 +150,9 @@ function ConsentRequest({ search, retry }: { search: string; retry: () => void }
         {resources.length > 0 && (
           <div className="space-y-2">
             <h2 className="section-label">Protected resources</h2>
-            <ul className="panel">
+            <ul className="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
               {resources.map((resource) => (
-                <li key={resource} className="panel-row font-mono text-xs text-[var(--text)]">
+                <li key={resource} className="py-2.5 font-mono text-xs text-[var(--text)]">
                   <bdi>{resource}</bdi>
                 </li>
               ))}
@@ -162,13 +162,17 @@ function ConsentRequest({ search, retry }: { search: string; retry: () => void }
         {identityScopes.length > 0 && (
           <div className="space-y-2">
             <h2 className="section-label">Account identity</h2>
-            <ul className="panel">{identityScopes.map(renderScopeRow)}</ul>
+            <ul className="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
+              {identityScopes.map(renderScopeRow)}
+            </ul>
           </div>
         )}
         {appScopes.length > 0 && (
           <div className="space-y-2">
             <h2 className="section-label">Application permissions</h2>
-            <ul className="panel">{appScopes.map(renderScopeRow)}</ul>
+            <ul className="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
+              {appScopes.map(renderScopeRow)}
+            </ul>
           </div>
         )}
         <p className="text-xs text-[var(--muted-foreground)]">

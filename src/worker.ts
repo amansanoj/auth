@@ -10,9 +10,12 @@ import * as schema from "./db/schema";
 import { oauthClient } from "./db/schema";
 import type { Env } from "./env";
 import docsSlugs from "./generated/docs-slugs.json";
-import { createAuth } from "./lib/auth";
+import { createRuntimeAuth } from "./lib/auth";
 import { canDeliverEmail } from "./lib/email";
-import { getOwnerBootstrapState, getRegistrationPolicy } from "./lib/registration-policy";
+import {
+  getOwnerBootstrapState,
+  resolveEffectiveRegistrationPolicy,
+} from "./lib/registration-policy";
 import { accountRoutes } from "./routes/account";
 import { adminRoutes } from "./routes/admin";
 
@@ -24,6 +27,12 @@ const pages = new Set([
   "/applications",
   "/activity",
   "/admin",
+  "/admin/users",
+  "/admin/clients",
+  "/admin/resources",
+  "/admin/invitations",
+  "/admin/audit",
+  "/admin/settings",
   "/sign-in",
   "/register",
   "/verify-email",
@@ -37,6 +46,12 @@ const pages = new Set([
   ...docsSlugs.map((slug) => `/docs/${slug}`),
 ]);
 const MAX_API_BODY_BYTES = 64 * 1024;
+const MAX_AVATAR_UPLOAD_BYTES = 1024 * 1024 + 32 * 1024;
+
+function isKnownPage(path: string): boolean {
+  if (pages.has(path)) return true;
+  return /^\/admin\/users\/[^/]+$/.test(path);
+}
 
 export function createApp() {
   const app = new Hono<{ Bindings: Env }>();
@@ -99,10 +114,14 @@ export function createApp() {
     }
   });
 
-  // Bound request body size on /api/*
+  // Bound request body size on /api/* (1 MB for avatar uploads, 64 KB elsewhere)
   app.use("/api/*", async (c, next) => {
     const contentLength = Number(c.req.header("content-length") ?? "0");
-    if (Number.isFinite(contentLength) && contentLength > MAX_API_BODY_BYTES) {
+    const limit =
+      c.req.path === "/api/account/avatar" && c.req.method === "POST"
+        ? MAX_AVATAR_UPLOAD_BYTES
+        : MAX_API_BODY_BYTES;
+    if (Number.isFinite(contentLength) && contentLength > limit) {
       return c.json({ error: "Request body too large" }, 413);
     }
     return next();
@@ -161,11 +180,30 @@ export function createApp() {
 
   app.get("/api/policy", async (c) => {
     const db = drizzle(c.env.DB, { schema });
-    const state = await getOwnerBootstrapState(c.env, db);
+    const [registrationPolicy, state] = await Promise.all([
+      resolveEffectiveRegistrationPolicy(c.env, db),
+      getOwnerBootstrapState(c.env, db),
+    ]);
     return c.json({
-      registrationPolicy: getRegistrationPolicy(c.env),
+      registrationPolicy,
       ...state,
     });
+  });
+
+  app.get("/api/avatars/:userId/:filename", async (c) => {
+    if (!c.env.AVATARS) return c.json({ error: "Not found" }, 404);
+    const userId = c.req.param("userId").replace(/[^a-zA-Z0-9_-]/g, "");
+    const filename = c.req.param("filename");
+    if (!userId || !/^[a-f0-9-]+\.(png|jpg|webp)$/i.test(filename)) {
+      return c.json({ error: "Not found" }, 404);
+    }
+    const obj = await c.env.AVATARS.get(`avatars/${userId}/${filename}`);
+    if (!obj) return c.json({ error: "Not found" }, 404);
+    const headers = new Headers();
+    headers.set("Content-Type", obj.httpMetadata?.contentType ?? "application/octet-stream");
+    headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    headers.set("X-Content-Type-Options", "nosniff");
+    return new Response(obj.body, { headers });
   });
 
   // Server-verified OAuth consent context using Better Auth's signed query verification.
@@ -222,17 +260,17 @@ export function createApp() {
 
   // Root-level OAuth 2.1 & OIDC discovery endpoints
   app.get("/.well-known/openid-configuration", async (c) => {
-    const auth = createAuth(c.env, c.req.raw);
+    const auth = await createRuntimeAuth(c.env, c.req.raw);
     return oauthProviderOpenIdConfigMetadata(auth)(c.req.raw);
   });
 
   app.get("/.well-known/oauth-authorization-server", async (c) => {
-    const auth = createAuth(c.env, c.req.raw);
+    const auth = await createRuntimeAuth(c.env, c.req.raw);
     return oauthProviderAuthServerMetadata(auth)(c.req.raw);
   });
 
   app.get("/.well-known/jwks.json", async (c) => {
-    const auth = createAuth(c.env, c.req.raw);
+    const auth = await createRuntimeAuth(c.env, c.req.raw);
     const baseUrl = c.env.AUTH_BASE_URL ?? "https://auth.amansanoj.com";
     return auth.handler(new Request(`${baseUrl}/api/auth/jwks`, { method: "GET" }));
   });
@@ -261,7 +299,7 @@ export function createApp() {
       publicEmailRequest && c.env.ENVIRONMENT === "production"
         ? (task: Promise<unknown>) => c.executionCtx.waitUntil(task)
         : undefined;
-    const auth = createAuth(c.env, c.req.raw, background);
+    const auth = await createRuntimeAuth(c.env, c.req.raw, background);
     return auth.handler(c.req.raw);
   });
 
@@ -275,17 +313,20 @@ export function createApp() {
     if (!c.env.ASSETS || !["GET", "HEAD"].includes(c.req.method))
       return c.json({ error: "Not found" }, 404);
     const path = c.req.path;
-    if (path.endsWith("/") && pages.has(path.slice(0, -1))) {
+    if (path.endsWith("/") && isKnownPage(path.slice(0, -1))) {
       const url = new URL(c.req.url);
       url.pathname = path.slice(0, -1);
       return c.redirect(url.href, 308);
     }
-    if (!pages.has(path) && (path.includes(".") || !c.req.header("accept")?.includes("text/html")))
+    if (
+      !isKnownPage(path) &&
+      (path.includes(".") || !c.req.header("accept")?.includes("text/html"))
+    )
       return c.json({ error: "Not found" }, 404);
     const shell = await c.env.ASSETS.fetch(new URL("/", c.req.url), { method: c.req.method });
     return new Response(shell.body, {
       headers: shell.headers,
-      status: pages.has(path) ? shell.status : 404,
+      status: isKnownPage(path) ? shell.status : 404,
     });
   });
 

@@ -261,9 +261,13 @@ try {
     });
     await page.click('button:has-text("Sign in with passkey")');
     await page.waitForURL((u) => u.pathname === "/", { timeout: 10000 });
+    await page.getByRole("navigation", { name: "Account sections" }).waitFor();
 
     const navGroupLabels = await page.locator(".nav-group-label").count();
-    assert.equal(navGroupLabels, 0, "Sidebar must not render artificial .nav-group-label headings");
+    assert.ok(
+      navGroupLabels >= 3,
+      `Expected gold sidebar section headings (Account, Access, Administration), got ${navGroupLabels}`,
+    );
 
     if (process.env.CAPTURE_SCREENSHOTS === "1") {
       const outDir =
@@ -278,28 +282,37 @@ try {
         ["/sessions", "sessions"],
         ["/applications", "applications"],
         ["/activity", "activity"],
-        ["/admin", "admin"],
+        ["/admin", "admin-overview"],
+        ["/admin/users", "admin-users"],
+        ["/admin/clients", "admin-clients"],
+        ["/admin/resources", "admin-resources"],
+        ["/admin/audit", "admin-audit"],
+        ["/admin/settings", "admin-settings"],
       ] as const) {
         await page.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle" });
         await page.waitForTimeout(100);
-        await page.screenshot({ path: `${outDir}/v3-after-${name}-light-1440.png` });
+        await page.screenshot({ path: `${outDir}/v4-after-${name}-light-1440.png` });
       }
       await page.click('button[aria-label="Dark theme"]');
       await page.waitForTimeout(150);
       for (const [route, name] of [
         ["/", "overview"],
-        ["/security", "security"],
-        ["/admin", "admin"],
+        ["/admin", "admin-overview"],
+        ["/admin/users", "admin-users"],
+        ["/admin/resources", "admin-resources"],
       ] as const) {
         await page.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle" });
         await page.waitForTimeout(100);
-        await page.screenshot({ path: `${outDir}/v3-after-${name}-dark-1440.png` });
+        await page.screenshot({ path: `${outDir}/v4-after-${name}-dark-1440.png` });
       }
       await page.click('button[aria-label="Light theme"]');
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
       await page.waitForTimeout(100);
-      await page.screenshot({ path: `${outDir}/v3-after-overview-light-375.png` });
+      await page.screenshot({ path: `${outDir}/v4-after-overview-light-375.png` });
+      await page.goto(`${BASE_URL}/admin/users`, { waitUntil: "networkidle" });
+      await page.waitForTimeout(100);
+      await page.screenshot({ path: `${outDir}/v4-after-admin-users-light-375.png` });
       await page.setViewportSize({ width: 1440, height: 900 });
     }
 
@@ -308,9 +321,20 @@ try {
     // The virtual device auto-approves all autofill requests. Disconnect it
     // before choosing a password on this same account.
     await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
-    await page.goto(`${BASE_URL}/admin`);
+    await page.goto(`${BASE_URL}/admin/resources`);
     await page.getByText("Parts MCP", { exact: true }).waitFor();
+    await page.goto(`${BASE_URL}/admin/clients`);
     await page.getByText("Parts E2E App", { exact: true }).waitFor();
+    await page.goto(`${BASE_URL}/admin/users`);
+    await page.getByText("e2e-owner@example.com", { exact: true }).waitFor();
+    await page.goto(`${BASE_URL}/admin/settings`);
+    await page.getByText("Registration policy", { exact: true }).waitFor();
+    const adminAxe = await new AxeBuilder({ page }).analyze();
+    assert.equal(
+      adminAxe.violations.filter((v) => v.impact === "critical" || v.impact === "serious").length,
+      0,
+      "Axe violations on /admin/settings",
+    );
     await page.setViewportSize({ width: 375, height: 812 });
     const menu = page.getByRole("button", { name: "Account menu" });
     await menu.press("Enter");

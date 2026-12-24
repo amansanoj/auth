@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { getPlatformProxy } from "wrangler";
 import * as schema from "../src/db/schema";
 import type { Env } from "../src/env";
+import { MAX_AVATAR_BYTES, validateAvatarBytes } from "../src/lib/avatar";
 import {
   DEFAULT_EMAIL_FROM_ADDRESS,
   DEFAULT_EMAIL_FROM_NAME,
@@ -10,6 +11,8 @@ import {
   resolveSenderConfig,
   sendTransactionalEmail,
 } from "../src/lib/email";
+import { platformSettingsPatchSchema } from "../src/lib/platform-settings";
+import { canAssignRole, canManageUser, normalizeRole } from "../src/lib/rbac";
 import { isRecentlyAuthenticated } from "../src/lib/reauth";
 import { evaluateRegistration, getRegistrationPolicy } from "../src/lib/registration-policy";
 import {
@@ -94,7 +97,7 @@ describe("Unit: security & policy validators", () => {
       expect(getRegistrationPolicy(baseEnv)).toBe("owner_only");
       const ownerRes = await evaluateRegistration(baseEnv, db, "OWNER@example.com");
       expect(ownerRes.allowed).toBe(true);
-      expect(ownerRes.role).toBe("admin");
+      expect(ownerRes.role).toBe("superadmin");
 
       const strangerRes = await evaluateRegistration(baseEnv, db, "stranger@example.com");
       expect(strangerRes.allowed).toBe(false);
@@ -217,5 +220,46 @@ describe("Unit: security & policy validators", () => {
       email: "auth@mail.amansanoj.com",
       name: "Auth",
     });
+  });
+
+  it("validates avatar magic bytes and rejects SVG/script payloads", () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1]);
+    expect(validateAvatarBytes(png)?.contentType).toBe("image/png");
+
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(validateAvatarBytes(jpeg)?.contentType).toBe("image/jpeg");
+
+    const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+    expect(validateAvatarBytes(webp)?.contentType).toBe("image/webp");
+
+    const svg = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+    );
+    expect(validateAvatarBytes(svg)).toBeNull();
+
+    const oversized = new Uint8Array(MAX_AVATAR_BYTES + 1);
+    oversized.set(png);
+    expect(validateAvatarBytes(oversized)).toBeNull();
+  });
+
+  it("enforces 3-tier RBAC hierarchy and bounded platform settings", () => {
+    expect(normalizeRole("superadmin")).toBe("superadmin");
+    expect(normalizeRole("admin")).toBe("admin");
+    expect(normalizeRole("unknown")).toBe("user");
+
+    expect(canManageUser("superadmin", "admin")).toBe(true);
+    expect(canManageUser("admin", "superadmin")).toBe(false);
+    expect(canManageUser("admin", "admin")).toBe(false);
+    expect(canManageUser("admin", "user")).toBe(true);
+    expect(canManageUser("user", "user")).toBe(false);
+
+    expect(canAssignRole("admin", "admin")).toBe(false);
+    expect(canAssignRole("admin", "user")).toBe(true);
+    expect(canAssignRole("superadmin", "superadmin")).toBe(true);
+
+    expect(
+      platformSettingsPatchSchema.safeParse({ registrationPolicy: "invite_only" }).success,
+    ).toBe(true);
+    expect(platformSettingsPatchSchema.safeParse({ sessionTtlSeconds: 60 }).success).toBe(false);
   });
 });

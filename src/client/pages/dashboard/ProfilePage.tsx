@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader, useAccount } from "../../components/Account";
+import { AvatarUploader } from "../../components/AvatarUploader";
 import { Alert, Button, Input, Label, Modal } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 import { PasswordInput } from "../auth/PasswordInput";
@@ -9,13 +10,13 @@ export function ProfilePage({
   user,
   onUpdated,
 }: {
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string; image?: string | null; role?: string };
   onUpdated: () => void;
 }) {
   const navigate = useNavigate();
-  const { data, pending } = useAccount<{
+  const { data, pending, reload } = useAccount<{
     methods: { hasPassword: boolean };
-    user: { emailVerified: boolean };
+    user: { emailVerified: boolean; image?: string | null; role?: string };
   }>("/api/account/overview");
   const [changingEmail, setChangingEmail] = useState(false);
   const [name, setName] = useState(user.name);
@@ -141,6 +142,16 @@ export function ProfilePage({
       <PageHeader title="Profile" description="Manage your personal details and account data." />
       {status && !deleteModalOpen && <Alert variant={status.type}>{status.text}</Alert>}
       {pending}
+      <AvatarUploader
+        name={user.name}
+        email={user.email}
+        image={data?.user.image ?? user.image}
+        privileged={user.role === "admin" || user.role === "superadmin"}
+        onChanged={() => {
+          reload();
+          onUpdated();
+        }}
+      />
       <section className="min-w-0">
         <h2 className="text-lg font-semibold text-[var(--text)]">Display name</h2>
         <form

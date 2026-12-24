@@ -38,6 +38,12 @@
       "migrations_dir": "drizzle"
     }
   ],
+  "r2_buckets": [
+    {
+      "binding": "AVATARS",
+      "bucket_name": "auth-avatars"
+    }
+  ],
   "ratelimits": [
     {
       "name": "AUTH_RATE_LIMIT",
@@ -77,6 +83,12 @@
           "database_name": "auth-db",
           "database_id": "082113a4-799a-4d0a-8dba-6ece6a0f79b8",
           "migrations_dir": "drizzle"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "AVATARS",
+          "bucket_name": "auth-avatars"
         }
       ],
       "vars": {

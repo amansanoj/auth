@@ -1,6 +1,8 @@
 import { CaretRight } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Timestamp, useAccount } from "../../components/Account";
+import { Avatar } from "../../components/Avatar";
+import { Badge } from "../../components/ui";
 import { deviceLabel, eventLabel } from "../../lib/presentation";
 
 interface OverviewData {
@@ -8,6 +10,7 @@ interface OverviewData {
     id: string;
     name: string;
     email: string;
+    image?: string | null;
     emailVerified: boolean;
     role: string;
     twoFactorEnabled: boolean;
@@ -28,13 +31,6 @@ interface OverviewData {
   };
 }
 
-function initials(name: string, email: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  if (parts[0]?.length) return parts[0].slice(0, 2).toUpperCase();
-  return email.slice(0, 2).toUpperCase();
-}
-
 export function OverviewPage() {
   const { data, pending } = useAccount<OverviewData>("/api/account/overview");
   const activity = useAccount<{
@@ -49,18 +45,27 @@ export function OverviewPage() {
   if (pending || !data) return pending;
   const { user, methods, counts } = data;
   const events = activity.data?.events ?? [];
+  const privileged = user.role === "admin" || user.role === "superadmin";
   return (
     <div className="space-y-7">
       <header className="page-head">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div
-            aria-hidden="true"
-            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-[var(--hairline)] bg-[var(--card)] font-semibold text-sm text-[var(--primary)]"
-          >
-            {initials(user.name, user.email)}
-          </div>
+          <Avatar
+            name={user.name}
+            email={user.email}
+            image={user.image}
+            size="md"
+            privileged={privileged}
+          />
           <div className="min-w-0">
-            <h1 className="page-title truncate">{user.name}</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="page-title truncate">{user.name}</h1>
+              {privileged && (
+                <Badge variant="secondary">
+                  {user.role === "superadmin" ? "Superadmin" : "Admin"}
+                </Badge>
+              )}
+            </div>
             <p className="mt-0.5 text-sm text-[var(--muted-foreground)] truncate">{user.email}</p>
           </div>
         </div>

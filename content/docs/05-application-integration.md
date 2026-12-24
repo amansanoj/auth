@@ -7,9 +7,10 @@ Relying applications authenticate users via OAuth 2.1 Authorization Code + PKCE 
 
 ## Registration contract
 
-1. Register the application in `https://auth.amansanoj.com/admin` as a **Confidential** client (for server-side web apps) or **Public** client (for SPAs/CLIs).
+1. Register the application in `https://auth.amansanoj.com/admin/clients` as a **Confidential** client (for server-side web apps) or **Public** client (for SPAs/CLIs).
 2. Provide exact HTTPS `redirect_uris` (no wildcards or fragments).
 3. Map the returned `sub` claim (opaque Auth user ID) as the user's immutable primary key in your application—never use `email` as a permanent identifier.
+4. When `profile` scope is granted, Auth includes `name` and `picture` (when the user has uploaded a profile picture) in UserInfo and ID token claims.
 
 ## Validate resource access tokens
 

@@ -1,14 +1,20 @@
 import {
   AppWindow,
   BookOpen,
+  ClipboardText,
   ClockCounterClockwise,
+  Database,
   Devices,
+  EnvelopeSimple,
   GearSix,
   House,
+  Key,
   List,
   ShieldCheck,
   SignOut,
+  SlidersHorizontal,
   User,
+  Users,
 } from "@phosphor-icons/react";
 import { type ReactNode, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -82,16 +88,36 @@ export function AuthShell({
   );
 }
 
-const primaryNav = [
-  { to: "/", label: "Overview", icon: House },
-  { to: "/profile", label: "Profile", icon: User },
-  { to: "/security", label: "Security", icon: ShieldCheck },
-  { to: "/sessions", label: "Sessions", icon: Devices },
-  { to: "/applications", label: "Applications", icon: AppWindow },
-  { to: "/activity", label: "Activity", icon: ClockCounterClockwise },
+const groups = [
+  {
+    label: "Account",
+    items: [
+      { to: "/", label: "Overview", icon: House },
+      { to: "/profile", label: "Profile", icon: User },
+    ],
+  },
+  {
+    label: "Access",
+    items: [
+      { to: "/security", label: "Security", icon: ShieldCheck },
+      { to: "/sessions", label: "Sessions", icon: Devices },
+      { to: "/applications", label: "Applications", icon: AppWindow },
+      { to: "/activity", label: "Activity", icon: ClockCounterClockwise },
+    ],
+  },
+  {
+    label: "Administration",
+    items: [
+      { to: "/admin", label: "Overview", icon: GearSix },
+      { to: "/admin/users", label: "Users", icon: Users },
+      { to: "/admin/clients", label: "Clients", icon: Key },
+      { to: "/admin/resources", label: "Resources", icon: Database },
+      { to: "/admin/invitations", label: "Invitations", icon: EnvelopeSimple },
+      { to: "/admin/audit", label: "Audit log", icon: ClipboardText },
+      { to: "/admin/settings", label: "Settings", icon: SlidersHorizontal },
+    ],
+  },
 ];
-
-const adminNav = [{ to: "/admin", label: "Administration", icon: GearSix }];
 
 export function DashboardShell({
   user,
@@ -114,38 +140,33 @@ export function DashboardShell({
       setLeaving(false);
     }
   }
-  const isAdmin = user.role === "admin";
-  const allItems = isAdmin ? [...primaryNav, ...adminNav] : primaryNav;
-  const activeItem = allItems.find((item) => item.to === pathname);
+  const isAdmin = user.role === "admin" || user.role === "superadmin";
+  const visibleGroups = isAdmin ? groups : groups.slice(0, 2);
+  const isNavActive = (to: string) =>
+    to === "/admin/users"
+      ? pathname === "/admin/users" || pathname.startsWith("/admin/users/")
+      : pathname === to;
+  const activeItem = visibleGroups
+    .flatMap((group) => group.items)
+    .find((item) => isNavActive(item.to));
   const navigation = (
     <div className="account-links">
-      {primaryNav.map(({ icon: Icon, label, to }) => (
-        <Link
-          to={to}
-          key={to}
-          onClick={() => setOpen(false)}
-          aria-current={pathname === to ? "page" : undefined}
-        >
-          <Icon size={18} weight={pathname === to ? "fill" : "regular"} aria-hidden="true" />
-          {label}
-        </Link>
-      ))}
-      {isAdmin && (
-        <>
-          <hr className="nav-divider border-0" />
-          {adminNav.map(({ icon: Icon, label, to }) => (
+      {visibleGroups.map((group) => (
+        <div key={group.label} className="account-link-group">
+          <p className="nav-group-label">{group.label}</p>
+          {group.items.map(({ icon: Icon, label, to }) => (
             <Link
               to={to}
               key={to}
               onClick={() => setOpen(false)}
-              aria-current={pathname === to ? "page" : undefined}
+              aria-current={isNavActive(to) ? "page" : undefined}
             >
-              <Icon size={18} weight={pathname === to ? "fill" : "regular"} aria-hidden="true" />
+              <Icon size={18} weight={isNavActive(to) ? "fill" : "regular"} aria-hidden="true" />
               {label}
             </Link>
           ))}
-        </>
-      )}
+        </div>
+      ))}
     </div>
   );
   return (

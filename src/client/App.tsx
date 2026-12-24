@@ -22,8 +22,29 @@ import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
 const ActivityPage = lazy(() =>
   import("./pages/dashboard/ActivityPage").then((m) => ({ default: m.ActivityPage })),
 );
-const AdminPage = lazy(() =>
-  import("./pages/dashboard/AdminPage").then((m) => ({ default: m.AdminPage })),
+const AdminOverviewPage = lazy(() =>
+  import("./pages/admin/AdminOverviewPage").then((m) => ({ default: m.AdminOverviewPage })),
+);
+const AdminUsersPage = lazy(() =>
+  import("./pages/admin/AdminUsersPage").then((m) => ({ default: m.AdminUsersPage })),
+);
+const AdminUserDetailPage = lazy(() =>
+  import("./pages/admin/AdminUserDetailPage").then((m) => ({ default: m.AdminUserDetailPage })),
+);
+const AdminClientsPage = lazy(() =>
+  import("./pages/admin/AdminClientsPage").then((m) => ({ default: m.AdminClientsPage })),
+);
+const AdminResourcesPage = lazy(() =>
+  import("./pages/admin/AdminResourcesPage").then((m) => ({ default: m.AdminResourcesPage })),
+);
+const AdminInvitationsPage = lazy(() =>
+  import("./pages/admin/AdminInvitationsPage").then((m) => ({ default: m.AdminInvitationsPage })),
+);
+const AdminAuditPage = lazy(() =>
+  import("./pages/admin/AdminAuditPage").then((m) => ({ default: m.AdminAuditPage })),
+);
+const AdminSettingsPage = lazy(() =>
+  import("./pages/admin/AdminSettingsPage").then((m) => ({ default: m.AdminSettingsPage })),
 );
 const ApplicationsPage = lazy(() =>
   import("./pages/dashboard/ApplicationsPage").then((m) => ({ default: m.ApplicationsPage })),
@@ -55,6 +76,12 @@ const TITLES: Record<string, string> = {
   "/applications": "Applications | Auth",
   "/activity": "Activity | Auth",
   "/admin": "Administration | Auth",
+  "/admin/users": "Users | Auth",
+  "/admin/clients": "OAuth clients | Auth",
+  "/admin/resources": "Protected resources | Auth",
+  "/admin/invitations": "Invitations | Auth",
+  "/admin/audit": "Audit log | Auth",
+  "/admin/settings": "Platform settings | Auth",
   "/sign-in": "Sign in | Auth",
   "/register": "Create account | Auth",
   "/verify-email": "Verify email | Auth",
@@ -79,8 +106,13 @@ function RouteMetadata() {
 
   useEffect(() => {
     if (pathname === "/docs" || pathname.startsWith("/docs/")) return;
-    const known = Object.hasOwn(TITLES, pathname);
-    document.title = known ? TITLES[pathname] : "Page not found | Auth";
+    const isAdminUserDetail = /^\/admin\/users\/[^/]+$/.test(pathname);
+    const known = Object.hasOwn(TITLES, pathname) || isAdminUserDetail;
+    document.title = isAdminUserDetail
+      ? "User details | Auth"
+      : known
+        ? TITLES[pathname]
+        : "Page not found | Auth";
     let meta = document.querySelector('meta[name="robots"]');
     if (!meta) {
       meta = document.createElement("meta");
@@ -98,7 +130,7 @@ function RouteMetadata() {
 
 function AccountRoute() {
   const { pathname } = useLocation();
-  if (!Object.hasOwn(TITLES, pathname)) {
+  if (!Object.hasOwn(TITLES, pathname) && !/^\/admin\/users\/[^/]+$/.test(pathname)) {
     return (
       <AuthShell title="Page not found" subtitle="Check the address or choose another page.">
         <div className="grid gap-3">
@@ -165,8 +197,11 @@ function AuthenticatedApp() {
     id: string;
     name: string;
     email: string;
+    image?: string | null;
     role?: string;
   };
+  const isAdmin = user.role === "admin" || user.role === "superadmin";
+  const role = user.role ?? "user";
 
   return (
     <DashboardShell user={user}>
@@ -182,7 +217,43 @@ function AuthenticatedApp() {
         <Route path="/activity" element={<ActivityPage />} />
         <Route
           path="/admin"
-          element={user.role === "admin" ? <AdminPage /> : <Navigate to="/" replace />}
+          element={isAdmin ? <AdminOverviewPage /> : <Navigate to="/" replace />}
+        />
+        <Route
+          path="/admin/users"
+          element={isAdmin ? <AdminUsersPage actorRole={role} /> : <Navigate to="/" replace />}
+        />
+        <Route
+          path="/admin/users/:id"
+          element={
+            isAdmin ? (
+              <AdminUserDetailPage actorId={user.id} actorRole={role} />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        />
+        <Route
+          path="/admin/clients"
+          element={isAdmin ? <AdminClientsPage /> : <Navigate to="/" replace />}
+        />
+        <Route
+          path="/admin/resources"
+          element={isAdmin ? <AdminResourcesPage /> : <Navigate to="/" replace />}
+        />
+        <Route
+          path="/admin/invitations"
+          element={
+            isAdmin ? <AdminInvitationsPage actorRole={role} /> : <Navigate to="/" replace />
+          }
+        />
+        <Route
+          path="/admin/audit"
+          element={isAdmin ? <AdminAuditPage /> : <Navigate to="/" replace />}
+        />
+        <Route
+          path="/admin/settings"
+          element={isAdmin ? <AdminSettingsPage actorRole={role} /> : <Navigate to="/" replace />}
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

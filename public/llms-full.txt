@@ -106,9 +106,10 @@ Relying applications authenticate users via OAuth 2.1 Authorization Code + PKCE 
 
 ## Registration contract
 
-1. Register the application in `https://auth.amansanoj.com/admin` as a **Confidential** client (for server-side web apps) or **Public** client (for SPAs/CLIs).
+1. Register the application in `https://auth.amansanoj.com/admin/clients` as a **Confidential** client (for server-side web apps) or **Public** client (for SPAs/CLIs).
 2. Provide exact HTTPS `redirect_uris` (no wildcards or fragments).
 3. Map the returned `sub` claim (opaque Auth user ID) as the user's immutable primary key in your application—never use `email` as a permanent identifier.
+4. When `profile` scope is granted, Auth includes `name` and `picture` (when the user has uploaded a profile picture) in UserInfo and ID token claims.
 
 ## Validate resource access tokens
 
@@ -168,6 +169,7 @@ Use Auth as the authorization server for a remote Model Context Protocol (MCP) s
 ## Resource boundaries
 
 - **Auth** authenticates the user, presents consent, and issues resource-bound RFC 9068 JWT access tokens (`aud = resource`).
+- **Protected resources** are registered and edited dynamically in `https://auth.amansanoj.com/admin/resources` (no Worker redeployment required). Each resource defines its identifier URI, allowed scopes, token TTL, and authorized OAuth clients.
 - **The resource server** must serve RFC 9728 `/.well-known/oauth-protected-resource`, validate JWT signatures against Auth's JWKS, verify `iss`, `aud`, `exp`, and `scope`, and enforce resource ownership.
 
 ## Client registration
@@ -189,8 +191,11 @@ Auth checks browser origins, validates sessions against D1 and requires recent a
 
 ## Controls
 
+- **Three-tier authorization:** `user`, `admin`, and `superadmin`. Only `superadmin` can manage privileged roles, modify runtime platform settings, or demote/suspend/delete admins. Final active `superadmin` protection is enforced server-side. Session impersonation is disabled.
 - **Same-origin CSRF:** State-changing cookie-authenticated requests require an `Origin` matching `AUTH_BASE_URL` and `Sec-Fetch-Site: same-origin` (sibling subdomains are rejected).
-- **Step-up authentication:** Password change, email change, passkey deletion, MFA changes, account deletion, and admin client mutations require a session authenticated within the last 10 minutes.
+- **Step-up authentication:** Password change, email change, passkey deletion, MFA changes, account deletion, and administrative mutations require a recently authenticated session (configurable in Platform Settings, default 10 minutes).
+- **Upload security:** Profile pictures are validated by magic-byte headers (PNG, JPEG, WebP only; SVG/HTML/scripts rejected; max 1 MB) and stored in Cloudflare R2 (`auth-avatars`).
+- **Immutable audit log:** All administrative lifecycle, client, resource, invitation, and settings mutations are recorded in `audit_log` without edit or delete endpoints.
 - **Content Security Policy:** `script-src 'self'` (no `'unsafe-inline'`), `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`.
 - **Rate limiting:** Cloudflare `AUTH_RATE_LIMIT` (30 req/60s) and `TOKEN_RATE_LIMIT` (60 req/60s) protect auth, token, and admin routes (best-effort per Cloudflare edge PoP).
 
@@ -210,7 +215,9 @@ Custom Worker endpoints supplement Better Auth's `/api/auth/*` surface.
 
 ## Account endpoints
 
-- `GET /api/account/overview` — Profile, authentication methods, counts, and reauth status.
+- `GET /api/account/overview` — Profile, avatar URL, authentication methods, counts, and reauth status.
+- `POST /api/account/avatar`, `DELETE /api/account/avatar` — Upload (PNG/JPEG/WebP, max 1 MB) or remove profile picture in R2.
+- `GET /api/avatars/:userId/:filename` — Public immutable delivery of stored profile pictures.
 - `POST /api/account/reauth` — Step-up password verification.
 - `GET /api/account/sessions`, `DELETE /api/account/sessions/:id`, `POST /api/account/sessions/revoke-others`
 - `POST /api/account/passkeys/:id/rename`, `DELETE /api/account/passkeys/:id`
@@ -219,14 +226,16 @@ Custom Worker endpoints supplement Better Auth's `/api/auth/*` surface.
 
 ## Administrator endpoints
 
-Require `role === "admin"` plus recent authentication for mutations:
+Require `role === "admin"` or `role === "superadmin"` plus recent authentication for mutations (`PATCH /api/admin/settings` and privileged role changes require `superadmin`):
 
-- `GET /api/admin/policy`
-- `GET /api/admin/clients`, `POST /api/admin/clients`
-- `PATCH /api/admin/clients/:clientId`, `DELETE /api/admin/clients/:clientId`
-- `POST /api/admin/clients/:clientId/rotate-secret`
-- `GET /api/admin/resources`, `POST /api/admin/resources`, `DELETE /api/admin/resources/:id`
+- `GET /api/admin/overview`, `GET /api/admin/policy`
+- `GET /api/admin/users`, `POST /api/admin/users`, `GET /api/admin/users/:id`, `PATCH /api/admin/users/:id`, `DELETE /api/admin/users/:id`
+- `POST /api/admin/users/:id/suspend`, `POST /api/admin/users/:id/restore`, `POST /api/admin/users/:id/revoke-sessions`, `DELETE /api/admin/users/:id/sessions/:sessionId`, `DELETE /api/admin/users/:id/grants/:clientId`, `POST /api/admin/users/:id/reset-mfa`, `POST /api/admin/users/:id/revoke-passkeys`, `DELETE /api/admin/users/:id/avatar`, `POST /api/admin/users/:id/send-verification`, `POST /api/admin/users/:id/send-password-reset`, `GET /api/admin/users/:id/export`
+- `GET /api/admin/clients`, `POST /api/admin/clients`, `PATCH /api/admin/clients/:clientId`, `POST /api/admin/clients/:clientId/rotate-secret`, `POST /api/admin/clients/:clientId/revoke-grants`, `DELETE /api/admin/clients/:clientId`
+- `GET /api/admin/resources`, `POST /api/admin/resources`, `PATCH /api/admin/resources/:id`, `DELETE /api/admin/resources/:id`
 - `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/:id`
+- `GET /api/admin/audit`, `GET /api/admin/audit/export`
+- `GET /api/admin/settings`, `PATCH /api/admin/settings`
 
 ---
 

@@ -116,7 +116,7 @@ describe("Integration & Adversarial Security", () => {
       );
       expect(overviewRes.status).toBe(200);
       const overview = (await overviewRes.json()) as { user: { role: string } };
-      expect(overview.user.role).toBe("admin");
+      expect(overview.user.role).toBe("superadmin");
 
       // 7. Enable 2FA & verify single-use recovery code
       const enableMfa = await app.request(
@@ -401,11 +401,160 @@ describe("Integration & Adversarial Security", () => {
         ),
       ).rejects.toThrow("Cloudflare EMAIL binding is not configured");
 
+      // 18. 3-tier RBAC, last-superadmin protection, impersonation block, suspension, audit & settings
+      const createAdminRes = await app.request(
+        "http://localhost:8787/api/admin/users",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: ownerCookie,
+            origin: "http://localhost:8787",
+          },
+          body: JSON.stringify({
+            name: "Secondary Admin",
+            email: "admin-two@example.com",
+            password: "correct-horse-battery-staple-99",
+            role: "admin",
+          }),
+        },
+        env,
+      );
+      expect(createAdminRes.status).toBe(201);
+      const adminTwo = ((await createAdminRes.json()) as { user: { id: string } }).user;
+      createdUserIds.push(adminTwo.id);
+
+      // Final superadmin cannot be demoted, suspended, or deleted
+      const demoteOwner = await app.request(
+        `http://localhost:8787/api/admin/users/${createdUserIds[0]}`,
+        {
+          method: "PATCH",
+          headers: {
+            "content-type": "application/json",
+            cookie: ownerCookie,
+            origin: "http://localhost:8787",
+          },
+          body: JSON.stringify({ role: "user" }),
+        },
+        env,
+      );
+      expect(demoteOwner.status).toBe(400);
+
+      // Sign in as Secondary Admin -> cannot modify superadmin or platform settings
+      const adminTwoSignIn = await app.request(
+        "http://localhost:8787/api/auth/sign-in/email",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost:8787" },
+          body: JSON.stringify({
+            email: "admin-two@example.com",
+            password: "correct-horse-battery-staple-99",
+          }),
+        },
+        env,
+      );
+      expect(adminTwoSignIn.status).toBe(200);
+      const adminTwoCookie = (adminTwoSignIn.headers.get("set-cookie") ?? "").split(";")[0];
+
+      const adminEscalate = await app.request(
+        `http://localhost:8787/api/admin/users/${adminTwo.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "content-type": "application/json",
+            cookie: adminTwoCookie,
+            origin: "http://localhost:8787",
+          },
+          body: JSON.stringify({ role: "superadmin" }),
+        },
+        env,
+      );
+      expect(adminEscalate.status).toBe(403);
+
+      const adminSettingsPatch = await app.request(
+        "http://localhost:8787/api/admin/settings",
+        {
+          method: "PATCH",
+          headers: {
+            "content-type": "application/json",
+            cookie: adminTwoCookie,
+            origin: "http://localhost:8787",
+          },
+          body: JSON.stringify({ registrationPolicy: "public" }),
+        },
+        env,
+      );
+      expect(adminSettingsPatch.status).toBe(403);
+
+      // Impersonation is strictly disabled
+      const impersonateRes = await app.request(
+        "http://localhost:8787/api/auth/admin/impersonate-user",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: ownerCookie,
+            origin: "http://localhost:8787",
+          },
+          body: JSON.stringify({ userId: adminTwo.id }),
+        },
+        env,
+      );
+      expect(impersonateRes.status).toBe(403);
+
+      // Superadmin suspends Secondary Admin -> Secondary Admin cannot sign in
+      const suspendRes = await app.request(
+        `http://localhost:8787/api/admin/users/${adminTwo.id}/suspend`,
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: ownerCookie,
+            origin: "http://localhost:8787",
+          },
+          body: JSON.stringify({ reason: "Policy test" }),
+        },
+        env,
+      );
+      expect(suspendRes.status).toBe(200);
+
+      const suspendedSignIn = await app.request(
+        "http://localhost:8787/api/auth/sign-in/email",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost:8787" },
+          body: JSON.stringify({
+            email: "admin-two@example.com",
+            password: "correct-horse-battery-staple-99",
+          }),
+        },
+        env,
+      );
+      expect(suspendedSignIn.status).toBe(403);
+
+      // Audit log contains entries and cannot be deleted
+      const auditRes = await app.request(
+        "http://localhost:8787/api/admin/audit",
+        { headers: { cookie: ownerCookie } },
+        env,
+      );
+      expect(auditRes.status).toBe(200);
+      const auditJson = (await auditRes.json()) as { logs: { action: string }[] };
+      expect(auditJson.logs.some((l) => l.action === "user.suspended")).toBe(true);
+
+      const deleteAudit = await app.request(
+        "http://localhost:8787/api/admin/audit",
+        { method: "DELETE", headers: { cookie: ownerCookie, origin: "http://localhost:8787" } },
+        env,
+      );
+      expect(deleteAudit.status).toBe(404);
+
       void getCapturedTestEmails;
     } finally {
       for (const id of createdUserIds) {
         await platform.env.DB.prepare("DELETE FROM user WHERE id = ?").bind(id).run();
       }
+      await platform.env.DB.prepare("DELETE FROM audit_log").run();
       await platform.dispose();
     }
   });

@@ -1,4 +1,4 @@
-export type RegistrationPolicy = "owner_only" | "allowlist" | "invite_only" | "public";
+export type RegistrationPolicy = "owner_only" | "allowlist" | "invite_only" | "public" | "closed";
 
 export interface RateLimitBinding {
   limit(options: { key: string }): Promise<{ success: boolean }>;
@@ -24,6 +24,7 @@ export interface SendEmailBinding {
 
 export interface Env {
   DB: D1Database;
+  AVATARS?: R2Bucket;
   ASSETS?: Fetcher;
   AUTH_RATE_LIMIT?: RateLimitBinding;
   TOKEN_RATE_LIMIT?: RateLimitBinding;

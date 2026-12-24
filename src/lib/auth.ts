@@ -3,7 +3,9 @@ import { passkey } from "@better-auth/passkey";
 import { APIError, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware } from "better-auth/api";
-import { jwt, twoFactor } from "better-auth/plugins";
+import { admin, jwt, twoFactor } from "better-auth/plugins";
+import { createAccessControl } from "better-auth/plugins/access";
+import { adminAc, defaultStatements } from "better-auth/plugins/admin/access";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "../db/schema";
@@ -15,7 +17,9 @@ import {
 } from "../db/schema";
 import type { Env } from "../env";
 import { EMAIL_LINK_TTL_SECONDS, emailMessage, sendTransactionalEmail } from "./email";
-import { isRecentlyAuthenticated } from "./reauth";
+import { getPlatformSettings, loadActiveResourceScopes } from "./platform-settings";
+import { isAdminRole, isLastActiveSuperadmin } from "./rbac";
+import { REAUTH_WINDOW_SECONDS, isRecentlyAuthenticated } from "./reauth";
 import { consumeInvitation, evaluateRegistration } from "./registration-policy";
 import {
   isPasswordBreached,
@@ -66,10 +70,38 @@ function extractSessionTokenFromCookie(cookieHeader: string | null): string | nu
   return null;
 }
 
+export interface AuthRuntimeConfig {
+  scopes?: string[];
+  sessionTtlSeconds?: number;
+  reauthWindowSeconds?: number;
+  skipRegistrationPolicy?: boolean;
+}
+
+export async function createRuntimeAuth(
+  env: Env,
+  request?: Request,
+  waitUntil?: (task: Promise<unknown>) => void,
+  extra?: Partial<AuthRuntimeConfig>,
+) {
+  const db = drizzle(env.DB, { schema });
+  const [settings, activeScopes] = await Promise.all([
+    getPlatformSettings(db, env),
+    loadActiveResourceScopes(db),
+  ]);
+  const scopes = activeScopes.length > 4 ? activeScopes : [...DEFAULT_SCOPES];
+  return createAuth(env, request, waitUntil, {
+    scopes,
+    sessionTtlSeconds: settings.sessionTtlSeconds,
+    reauthWindowSeconds: settings.reauthWindowSeconds,
+    ...extra,
+  });
+}
+
 export function createAuth(
   env: Env,
   request?: Request,
   waitUntil?: (task: Promise<unknown>) => void,
+  runtime?: AuthRuntimeConfig,
 ) {
   const baseURL = env.AUTH_BASE_URL ?? "https://auth.amansanoj.com";
   const secret = env.BETTER_AUTH_SECRET;
@@ -80,13 +112,14 @@ export function createAuth(
   const parsedBase = new URL(baseURL);
   const isSecure = parsedBase.protocol === "https:";
   const db = drizzle(env.DB, { schema });
+  const reauthWindow = runtime?.reauthWindowSeconds ?? REAUTH_WINDOW_SECONDS;
 
   const requireAdminPrivilege = ({
     user,
   }: {
     user?: { role?: unknown } & Record<string, unknown>;
   }) => {
-    return user?.role === "admin";
+    return isAdminRole(user?.role);
   };
 
   return betterAuth({
@@ -167,22 +200,16 @@ export function createAuth(
       deleteUser: {
         enabled: true,
         beforeDelete: async (user) => {
-          if ((user as { role?: string }).role === "admin") {
-            const admins = await db
-              .select({ id: userTable.id })
-              .from(userTable)
-              .where(eq(userTable.role, "admin"));
-            if (admins.length <= 1) {
-              throw new APIError("BAD_REQUEST", {
-                message: "Cannot delete the final administrator account.",
-              });
-            }
+          if (await isLastActiveSuperadmin(db, user.id)) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Cannot delete the final superadmin account.",
+            });
           }
         },
       },
     },
     session: {
-      expiresIn: 60 * 60 * 24 * 7,
+      expiresIn: runtime?.sessionTtlSeconds ?? 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
       cookieCache: {
         enabled: false,
@@ -204,6 +231,14 @@ export function createAuth(
       user: {
         create: {
           before: async (user) => {
+            if (runtime?.skipRegistrationPolicy) {
+              return {
+                data: {
+                  ...user,
+                  email: normalizeEmail(user.email),
+                },
+              };
+            }
             const inviteToken = request?.headers.get("x-invite-token") ?? null;
             const decision = await evaluateRegistration(env, db, user.email, inviteToken);
             if (!decision.allowed) {
@@ -264,6 +299,68 @@ export function createAuth(
           }
         }
 
+        // Block unrestricted impersonation endpoints; Auth does not allow session impersonation.
+        if (ctx.path === "/admin/impersonate-user" || ctx.path === "/admin/stop-impersonating") {
+          throw new APIError("FORBIDDEN", {
+            message: "User impersonation is disabled.",
+          });
+        }
+
+        // Guard Better Auth's built-in /admin/* endpoints against role escalation & final superadmin removal.
+        if (request && ctx.path.startsWith("/admin/")) {
+          const token = extractSessionTokenFromCookie(request.headers.get("cookie"));
+          if (token) {
+            const [sess] = await db
+              .select({ userId: sessionTable.userId })
+              .from(sessionTable)
+              .where(eq(sessionTable.token, token))
+              .limit(1);
+            if (sess) {
+              const [actor] = await db
+                .select({ id: userTable.id, role: userTable.role })
+                .from(userTable)
+                .where(eq(userTable.id, sess.userId))
+                .limit(1);
+              const actorRole = actor?.role ?? "user";
+              if (!isAdminRole(actorRole)) {
+                throw new APIError("FORBIDDEN", { message: "Administrator access required." });
+              }
+              const body = (ctx.body ?? {}) as { userId?: string; role?: string };
+              if (
+                actorRole !== "superadmin" &&
+                (body.role === "admin" || body.role === "superadmin")
+              ) {
+                throw new APIError("FORBIDDEN", {
+                  message: "Only a superadmin can assign privileged roles.",
+                });
+              }
+              if (typeof body.userId === "string") {
+                const [target] = await db
+                  .select({ id: userTable.id, role: userTable.role })
+                  .from(userTable)
+                  .where(eq(userTable.id, body.userId))
+                  .limit(1);
+                if (target && actorRole !== "superadmin" && target.role === "superadmin") {
+                  throw new APIError("FORBIDDEN", {
+                    message: "Only a superadmin can manage a superadmin account.",
+                  });
+                }
+                if (
+                  target &&
+                  (ctx.path === "/admin/ban-user" ||
+                    ctx.path === "/admin/remove-user" ||
+                    (ctx.path === "/admin/set-role" && body.role !== "superadmin")) &&
+                  (await isLastActiveSuperadmin(db, target.id))
+                ) {
+                  throw new APIError("BAD_REQUEST", {
+                    message: "Cannot modify or remove the final superadmin account.",
+                  });
+                }
+              }
+            }
+          }
+        }
+
         // Enforce recent authentication + last-method guard on direct plugin endpoint calls
         if (request && STEP_UP_PROTECTED_PATHS.has(ctx.path)) {
           const token = extractSessionTokenFromCookie(request.headers.get("cookie"));
@@ -278,7 +375,7 @@ export function createAuth(
               .from(sessionTable)
               .where(eq(sessionTable.token, token))
               .limit(1);
-            if (sess && !isRecentlyAuthenticated(sess)) {
+            if (sess && !isRecentlyAuthenticated(sess, reauthWindow)) {
               throw new APIError("FORBIDDEN", {
                 message: "Recent authentication required for this security operation.",
               });
@@ -347,6 +444,16 @@ export function createAuth(
       }),
     },
     plugins: [
+      admin({
+        defaultRole: "user",
+        adminRoles: ["admin", "superadmin"],
+        ac: createAccessControl(defaultStatements),
+        roles: {
+          user: createAccessControl(defaultStatements).newRole({}),
+          admin: adminAc,
+          superadmin: adminAc,
+        },
+      }),
       jwt({
         jwt: {
           issuer: parsedBase.origin,
@@ -364,7 +471,7 @@ export function createAuth(
       oauthProvider({
         loginPage: "/sign-in",
         consentPage: "/consent",
-        scopes: [...DEFAULT_SCOPES],
+        scopes: runtime?.scopes?.length ? runtime.scopes : [...DEFAULT_SCOPES],
         resources: [
           {
             identifier: "https://parts.amansanoj.com/mcp",

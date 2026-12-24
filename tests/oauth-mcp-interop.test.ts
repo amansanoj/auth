@@ -343,6 +343,127 @@ describe("OAuth 2.1, OIDC & Remote MCP Interoperability", () => {
         env,
       );
       expect(postRevokeRefresh.ok).toBe(false);
+
+      // 12. Dynamic Protected Resource & OAuth Client registration (zero source edits)
+      const dynResCreate = await app.request(
+        "http://localhost:8787/api/admin/resources",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: ownerCookie,
+            origin: "http://localhost:8787",
+          },
+          body: JSON.stringify({
+            name: "Notes MCP",
+            identifier: "https://notes.amansanoj.com/mcp",
+            allowedScopes: ["notes:read", "notes:write"],
+            accessTokenTtl: 600,
+          }),
+        },
+        env,
+      );
+      expect(dynResCreate.status).toBe(201);
+      const dynResourceId = ((await dynResCreate.json()) as { resource: { id: string } }).resource
+        .id;
+
+      const dynClientCreate = await app.request(
+        "http://localhost:8787/api/admin/clients",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: ownerCookie,
+            origin: "http://localhost:8787",
+          },
+          body: JSON.stringify({
+            name: "Notes Web App",
+            clientType: "public",
+            redirectUris: ["https://notes.amansanoj.com/callback"],
+            scopes: ["openid", "profile", "notes:read"],
+            resources: ["https://notes.amansanoj.com/mcp"],
+          }),
+        },
+        env,
+      );
+      expect(dynClientCreate.status).toBe(201);
+      const dynClientId = ((await dynClientCreate.json()) as { client: { clientId: string } })
+        .client.clientId;
+
+      try {
+        const dynPkce = await generatePkce();
+        const dynAuthUrl = new URL("http://localhost:8787/api/auth/oauth2/authorize");
+        dynAuthUrl.searchParams.set("response_type", "code");
+        dynAuthUrl.searchParams.set("client_id", dynClientId);
+        dynAuthUrl.searchParams.set("redirect_uri", "https://notes.amansanoj.com/callback");
+        dynAuthUrl.searchParams.set("scope", "openid notes:read");
+        dynAuthUrl.searchParams.set("resource", "https://notes.amansanoj.com/mcp");
+        dynAuthUrl.searchParams.set("code_challenge", dynPkce.challenge);
+        dynAuthUrl.searchParams.set("code_challenge_method", "S256");
+        dynAuthUrl.searchParams.set("state", "dyn-state-1");
+
+        const dynAuthRes = await app.request(
+          dynAuthUrl.toString(),
+          { headers: { cookie: ownerCookie } },
+          env,
+        );
+        expect(dynAuthRes.status).toBe(302);
+        const dynConsentLoc = new URL(
+          dynAuthRes.headers.get("location") ?? "",
+          "http://localhost:8787",
+        );
+        expect(dynConsentLoc.pathname).toBe("/consent");
+
+        const dynApprove = await app.request(
+          "http://localhost:8787/api/auth/oauth2/consent",
+          {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              cookie: ownerCookie,
+              origin: "http://localhost:8787",
+            },
+            body: JSON.stringify({ accept: true, oauth_query: dynConsentLoc.search.slice(1) }),
+          },
+          env,
+        );
+        expect(dynApprove.status).toBe(200);
+        const dynApproveJson = (await dynApprove.json()) as { redirect_uri?: string; url?: string };
+        const dynRedirect = new URL(dynApproveJson.redirect_uri ?? dynApproveJson.url ?? "");
+        const dynCode = dynRedirect.searchParams.get("code");
+        expect(dynCode).toBeTruthy();
+
+        const dynTokenRes = await app.request(
+          "http://localhost:8787/api/auth/oauth2/token",
+          {
+            method: "POST",
+            headers: { "content-type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({
+              grant_type: "authorization_code",
+              client_id: dynClientId,
+              code: dynCode as string,
+              redirect_uri: "https://notes.amansanoj.com/callback",
+              code_verifier: dynPkce.verifier,
+              resource: "https://notes.amansanoj.com/mcp",
+            }).toString(),
+          },
+          env,
+        );
+        expect(dynTokenRes.status).toBe(200);
+        const dynTokens = (await dynTokenRes.json()) as { access_token: string };
+        const dynVerified = await jwtVerify(dynTokens.access_token, localJWKS, {
+          issuer: "http://localhost:8787",
+          audience: "https://notes.amansanoj.com/mcp",
+        });
+        expect(String(dynVerified.payload.scope ?? "").split(" ")).toContain("notes:read");
+      } finally {
+        await platform.env.DB.prepare("DELETE FROM oauth_client WHERE client_id = ?")
+          .bind(dynClientId)
+          .run();
+        await platform.env.DB.prepare("DELETE FROM oauth_resource WHERE id = ?")
+          .bind(dynResourceId)
+          .run();
+      }
     } finally {
       if (clientId) {
         await platform.env.DB.prepare("DELETE FROM oauth_client WHERE client_id = ?")
@@ -352,6 +473,7 @@ describe("OAuth 2.1, OIDC & Remote MCP Interoperability", () => {
       if (ownerId) {
         await platform.env.DB.prepare("DELETE FROM user WHERE id = ?").bind(ownerId).run();
       }
+      await platform.env.DB.prepare("DELETE FROM audit_log").run();
       await platform.dispose();
     }
   });
