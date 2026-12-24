@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 import { PageHeader, Timestamp, useAccount } from "../../components/Account";
 import { Badge } from "../../components/ui";
-import { deviceLabel } from "../../lib/presentation";
+import { deviceLabel, eventLabel } from "../../lib/presentation";
+
 interface OverviewData {
   user: {
     id: string;
@@ -30,7 +31,12 @@ interface OverviewData {
 export function OverviewPage() {
   const { data, pending } = useAccount<OverviewData>("/api/account/overview");
   const activity = useAccount<{
-    events: { description: string; createdAt: string; userAgent: string | null }[];
+    events: {
+      eventType: string;
+      description: string;
+      createdAt: string;
+      userAgent: string | null;
+    }[];
   }>("/api/account/activity?limit=1");
   if (pending || !data) return pending;
   const { user, methods, counts } = data;
@@ -46,7 +52,7 @@ export function OverviewPage() {
           </Link>
         }
       />
-      <div className="flex items-center flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Badge variant={user.emailVerified ? "success" : "neutral"}>
           {user.emailVerified ? "Email verified" : "Email unverified"}
         </Badge>
@@ -96,7 +102,7 @@ export function OverviewPage() {
         <h2>Account access</h2>
         <div className="mt-4 grid gap-5 sm:grid-cols-2">
           <div>
-            <p className="index-label">Sessions · {counts.sessions}</p>
+            <p className="section-label">Sessions · {counts.sessions}</p>
             <p className="mt-1">
               <Link to="/sessions" className="form-link">
                 Review signed-in devices
@@ -104,7 +110,7 @@ export function OverviewPage() {
             </p>
           </div>
           <div>
-            <p className="index-label">Applications · {counts.applications}</p>
+            <p className="section-label">Applications · {counts.applications}</p>
             <p className="mt-1">
               <Link to="/applications" className="form-link">
                 View connected applications
@@ -123,14 +129,14 @@ export function OverviewPage() {
         {activity.pending ??
           (last ? (
             <div className="mt-3">
-              <p className="font-medium">{last.description}</p>
+              <p className="font-medium text-[var(--text)]">{eventLabel(last)}</p>
               <p className="meta">
                 {last.userAgent && `${deviceLabel(last.userAgent)} · `}
                 <Timestamp value={last.createdAt} />
               </p>
             </div>
           ) : (
-            <p className="meta">No activity recorded.</p>
+            <p className="meta mt-3">No activity recorded.</p>
           ))}
       </section>
     </div>

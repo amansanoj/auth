@@ -1,7 +1,7 @@
 import { Devices } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Empty, PageHeader, Timestamp, useAccount } from "../../components/Account";
-import { Alert, Badge, ConfirmButton } from "../../components/ui";
+import { Alert, Badge, ConfirmButton, Disclosure } from "../../components/ui";
 import { deviceLabel, networkLabel } from "../../lib/presentation";
 
 interface SessionItem {
@@ -49,7 +49,7 @@ export function SessionsPage() {
               return (
                 <section key={String(current)}>
                   <div className="row-head">
-                    <h2 className="index-label">
+                    <h2 className="section-label">
                       {current ? "This session" : `Other sessions · ${rows.length}`}
                     </h2>
                     {!current && rows.length > 1 && (
@@ -69,15 +69,14 @@ export function SessionsPage() {
                     {rows.map((s) => (
                       <li key={s.id} className="record">
                         <div className="min-w-0">
-                          <div className="flex gap-2 items-center">
-                            <Devices size={20} aria-hidden="true" />
+                          <div className="flex items-center gap-2">
+                            <Devices size={18} aria-hidden="true" />
                             <h3 className="record-title">{deviceLabel(s.userAgent)}</h3>
                           </div>
                           <p className="meta mt-1">
                             Signed in <Timestamp value={s.createdAt} />
                           </p>
-                          <details className="mt-1">
-                            <summary>Session details</summary>
+                          <Disclosure label="Session details">
                             <dl className="detail-grid">
                               <dt>IP address</dt>
                               <dd>
@@ -90,7 +89,7 @@ export function SessionsPage() {
                               <dt>Browser details</dt>
                               <dd className="meta">{s.userAgent || "Not reported"}</dd>
                             </dl>
-                          </details>
+                          </Disclosure>
                         </div>
                         {current ? (
                           <Badge variant="primary">Current</Badge>

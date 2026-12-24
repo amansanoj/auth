@@ -7,6 +7,7 @@ import {
   Button,
   ConfirmButton,
   CopyButton,
+  Disclosure,
   Input,
   Label,
   Modal,
@@ -212,9 +213,9 @@ export function AdminPage() {
     <div className="space-y-8">
       <PageHeader
         title="Administration"
-        description="Manage OAuth clients, protected resources and invitations."
+        description="Manage OAuth clients, protected resources, and invitations."
         action={
-          policy && <Badge variant="secondary">Registration · {policy.replaceAll("_", " ")}</Badge>
+          policy && <Badge variant="neutral">Registration: {policy.replaceAll("_", " ")}</Badge>
         }
       />
       {status && <Alert variant={status.type}>{status.text}</Alert>}
@@ -223,17 +224,24 @@ export function AdminPage() {
         !status && <output>Loading administration…</output>
       ) : (
         <>
-          <section className="min-w-0">
-            <Button
-              type="button"
-              variant="outline"
-              aria-expanded={creating}
-              onClick={() => setCreating(!creating)}
-            >
-              {creating ? "Cancel registration" : "Register OAuth client"}
-            </Button>
+          <section className="space-y-4">
+            <div className="row-head">
+              <h2>OAuth clients</h2>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-expanded={creating}
+                onClick={() => setCreating(!creating)}
+              >
+                {creating ? "Cancel" : "Register client"}
+              </Button>
+            </div>
             {creating && (
-              <form onSubmit={handleCreateClient} className="mt-4 space-y-4">
+              <form
+                onSubmit={handleCreateClient}
+                className="space-y-4 rounded-[var(--radius)] border border-[var(--hairline)] bg-[var(--card)] p-4"
+              >
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="adm-client-name">Application name</Label>
@@ -308,14 +316,9 @@ export function AdminPage() {
                   <span>Register client</span>
                 </Button>
               </form>
-            )}{" "}
-          </section>
-
-          {/* Existing clients */}
-          <section className="space-y-3">
-            <h2 className="text-lg font-semibold text-[var(--text)]">Registered clients</h2>
+            )}
             {clients.length === 0 ? (
-              <p className="text-sm text-[var(--muted-foreground)]">No OAuth clients registered.</p>
+              <p className="meta">No OAuth clients registered.</p>
             ) : (
               <ul className="divide-y divide-[var(--border)]">
                 {clients.map((cl) => (
@@ -330,9 +333,9 @@ export function AdminPage() {
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="neutral">
+                        <span className="meta">
                           {cl.tokenEndpointAuthMethod === "none" ? "Public" : "Confidential"}
-                        </Badge>
+                        </span>
                         {cl.tokenEndpointAuthMethod !== "none" && (
                           <ConfirmButton
                             type="button"
@@ -359,27 +362,22 @@ export function AdminPage() {
                         </ConfirmButton>
                       </div>
                     </div>
-                    <details className="meta">
-                      <summary className="cursor-pointer py-2">Access and redirects</summary>
-                      {[
-                        ["Redirect URIs", cl.redirectUris],
-                        ["Scopes", cl.scopes],
-                        ["Resources", cl.resources],
-                      ].map(([key, items]) => (
-                        <div key={String(key)} className="mt-2">
-                          <strong>{key}</strong>
-                          {Array.isArray(items) && items.length ? (
-                            items.map((x) => (
-                              <p key={x} className="font-mono">
-                                {x}
-                              </p>
-                            ))
-                          ) : (
-                            <p>None</p>
-                          )}
-                        </div>
-                      ))}
-                    </details>{" "}
+                    <Disclosure label="Access and redirects">
+                      <dl className="detail-grid">
+                        {[
+                          ["Redirect URIs", cl.redirectUris],
+                          ["Scopes", cl.scopes],
+                          ["Resources", cl.resources],
+                        ].map(([key, items]) => (
+                          <div className="contents" key={String(key)}>
+                            <dt>{key}</dt>
+                            <dd className="font-mono">
+                              {Array.isArray(items) && items.length ? items.join(", ") : "None"}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </Disclosure>
                   </li>
                 ))}
               </ul>
@@ -388,21 +386,19 @@ export function AdminPage() {
 
           {/* Protected resources */}
           <section className="space-y-3">
-            <h2 className="text-lg font-semibold text-[var(--text)]">Protected resources</h2>
+            <h2>Protected resources</h2>
             <ul className="divide-y divide-[var(--border)]">
               {resources.map((r) => (
-                <li key={r.id} className="p-4">
+                <li key={r.id} className="py-3.5">
                   <p className="text-sm font-semibold text-[var(--text)]">{r.name}</p>
                   <p className="mt-0.5 font-mono text-xs text-[var(--muted-foreground)]">
                     {r.identifier}
                   </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                  <p className="meta mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono">
                     {(r.allowedScopes ?? []).map((s) => (
-                      <Badge key={s} variant="neutral">
-                        {s}
-                      </Badge>
+                      <code key={s}>{s}</code>
                     ))}
-                  </div>
+                  </p>
                 </li>
               ))}
             </ul>

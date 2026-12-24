@@ -1,8 +1,8 @@
 import { AppWindow, Fingerprint, Key, SignIn, UserCircle } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Empty, PageHeader, Timestamp, useAccount } from "../../components/Account";
-import { Button } from "../../components/ui";
-import { dateLabel, deviceLabel, networkLabel } from "../../lib/presentation";
+import { Button, Disclosure } from "../../components/ui";
+import { dateLabel, deviceLabel, eventLabel, networkLabel } from "../../lib/presentation";
 
 interface EventItem {
   id: string;
@@ -49,21 +49,18 @@ export function ActivityPage() {
             )}
             {Array.from(groups, ([date, events]) => (
               <section className="day-group" key={date}>
-                <h2 className="index-label">{date}</h2>
+                <h2 className="section-label">{date}</h2>
                 <ul>
                   {events.map((ev) => {
                     const Icon = eventIcon(ev.eventType);
                     return (
                       <li key={ev.id} className="record">
                         <div className="flex items-start gap-3">
-                          <Icon size={20} className="mt-0.5" aria-hidden="true" />
+                          <Icon size={18} className="mt-0.5" aria-hidden="true" />
                           <div className="min-w-0">
-                            <h3 className="record-title">
-                              {ev.eventType === "sign_in" ? "Signed in" : ev.description}
-                            </h3>
+                            <h3 className="record-title">{eventLabel(ev)}</h3>
                             {ev.userAgent && <p className="meta">{deviceLabel(ev.userAgent)}</p>}
-                            <details>
-                              <summary>Event details</summary>
+                            <Disclosure label="Event details">
                               <dl className="detail-grid">
                                 <dt>Time</dt>
                                 <dd>
@@ -82,7 +79,7 @@ export function ActivityPage() {
                                   </>
                                 )}
                               </dl>
-                            </details>
+                            </Disclosure>
                           </div>
                         </div>
                         <time className="meta" dateTime={ev.createdAt}>
@@ -98,7 +95,7 @@ export function ActivityPage() {
               </section>
             ))}
             {(offset > 0 || data.events.length > 20) && (
-              <div className="flex justify-between">
+              <div className="mt-4 flex justify-between">
                 <Button
                   type="button"
                   variant="outline"

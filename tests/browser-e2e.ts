@@ -143,6 +143,37 @@ try {
       }
     }
 
+    // 1b. Interaction parity & eyebrow removal checks on /sign-in
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${BASE_URL}/sign-in`, { waitUntil: "networkidle" });
+    const headerChildren = await page.evaluate(() => {
+      const header = document.querySelector(".auth-form header");
+      return header ? Array.from(header.children).map((el) => el.tagName.toLowerCase()) : [];
+    });
+    assert.equal(
+      headerChildren[0],
+      "h1",
+      `Expected h1 first in auth header, got ${headerChildren}`,
+    );
+
+    await page.hover("a.docs-link");
+    const docsDecoration = await page.evaluate(() => {
+      const el = document.querySelector("a.docs-link");
+      return el ? getComputedStyle(el).textDecorationLine : "";
+    });
+    assert.equal(docsDecoration, "none", "Header Docs link must not have underline on hover");
+
+    await page.hover("a.form-link");
+    const formLinkDecoration = await page.evaluate(() => {
+      const el = document.querySelector("a.form-link");
+      return el ? getComputedStyle(el).textDecorationLine : "";
+    });
+    assert.equal(
+      formLinkDecoration,
+      "underline",
+      "Prose/form utility link must underline on hover",
+    );
+
     // 2. Real browser OAuth 2.1 login + server-verified consent + PKCE exchange
     const pkce = await generatePkce();
     const authUrl = new URL(`${BASE_URL}/api/auth/oauth2/authorize`);
@@ -223,6 +254,29 @@ try {
     });
     await page.click('button:has-text("Sign in with passkey")');
     await page.waitForURL((u) => u.pathname === "/", { timeout: 10000 });
+
+    if (process.env.CAPTURE_SCREENSHOTS === "1") {
+      const outDir =
+        "/Users/aman/.gemini/antigravity/brain/8082ebe6-8866-42c3-9c7c-c39bd115c596/screenshots";
+      await page.setViewportSize({ width: 1440, height: 900 });
+      for (const [route, name] of [
+        ["/", "overview"],
+        ["/profile", "profile"],
+        ["/security", "security"],
+        ["/sessions", "sessions"],
+        ["/applications", "applications"],
+        ["/activity", "activity"],
+        ["/admin", "admin"],
+      ] as const) {
+        await page.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle" });
+        await page.screenshot({ path: `${outDir}/v2-after-${name}-light-1440.png` });
+      }
+      await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
+      await page.click('button[aria-label="Dark theme"]');
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: `${outDir}/v2-after-overview-dark-1440.png` });
+      await page.click('button[aria-label="Light theme"]');
+    }
 
     await page.getByRole("navigation", { name: "Account sections" }).waitFor();
     assert.equal(passkeyPosts, 1);

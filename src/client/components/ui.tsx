@@ -1,4 +1,12 @@
-import { Check, CheckCircle, Copy, Info, WarningCircle, X } from "@phosphor-icons/react";
+import {
+  CaretRight,
+  Check,
+  CheckCircle,
+  Copy,
+  Info,
+  WarningCircle,
+  X,
+} from "@phosphor-icons/react";
 import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -20,18 +28,21 @@ export function Button({
   size?: "sm" | "md";
 }) {
   const base =
-    "inline-flex items-center justify-center gap-2 font-medium rounded-[var(--radius)] transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer text-center";
+    "inline-flex items-center justify-center gap-2 font-medium rounded-[var(--radius)] transition-colors duration-150 disabled:opacity-50 disabled:pointer-events-none cursor-pointer text-center";
   const sizes = {
-    sm: "min-h-10 px-3 text-sm",
+    sm: "min-h-9 px-3 text-sm",
     md: "min-h-11 px-4 text-sm",
   }[size];
   const variants = {
-    primary: "bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90",
-    secondary: "bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90",
+    primary:
+      "bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 active:opacity-80",
+    secondary:
+      "bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 active:opacity-80",
     outline:
-      "border border-[var(--border)] bg-[var(--background)] text-[var(--text)] hover:bg-[var(--muted)]",
+      "border border-[var(--border)] bg-[var(--background)] text-[var(--text)] hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/5",
     ghost: "text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--text)]",
-    destructive: "bg-[var(--destructive)] text-[var(--destructive-foreground)] hover:opacity-90",
+    destructive:
+      "bg-[var(--destructive)] text-[var(--destructive-foreground)] hover:opacity-90 active:opacity-80",
   }[variant];
 
   return (
@@ -271,5 +282,23 @@ export function ConfirmButton({
         </div>
       </Modal>
     </>
+  );
+}
+
+export function Disclosure({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="disclosure">
+      <summary className="disclosure-summary">
+        <CaretRight size={14} weight="bold" className="disclosure-caret" aria-hidden="true" />
+        <span>{label}</span>
+      </summary>
+      <div className="disclosure-panel">{children}</div>
+    </details>
   );
 }
