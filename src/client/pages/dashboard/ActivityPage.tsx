@@ -73,7 +73,7 @@ export function ActivityPage() {
                               {ev.userAgent && (
                                 <span className="font-normal text-[var(--muted-foreground)]">
                                   {" "}
-                                  · {deviceLabel(ev.userAgent)}
+                                  ({deviceLabel(ev.userAgent)})
                                 </span>
                               )}
                             </span>

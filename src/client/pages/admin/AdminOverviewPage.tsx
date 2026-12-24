@@ -47,7 +47,7 @@ export function AdminOverviewPage() {
                   <div>
                     <p className="text-sm font-medium text-[var(--text)]">Users</p>
                     <p className="meta">
-                      {data.counts.users} {data.counts.users === 1 ? "account" : "accounts"} ·{" "}
+                      {data.counts.users} {data.counts.users === 1 ? "account" : "accounts"},{" "}
                       {data.counts.activeSessions} active{" "}
                       {data.counts.activeSessions === 1 ? "session" : "sessions"}
                     </p>
@@ -160,12 +160,12 @@ export function AdminOverviewPage() {
                           {entry.targetLabel && (
                             <span className="font-normal text-[var(--muted-foreground)]">
                               {" "}
-                              · {entry.targetLabel}
+                              {entry.targetLabel}
                             </span>
                           )}
                         </p>
                         <p className="meta truncate">
-                          {entry.actorEmail ?? "System"} · <Timestamp value={entry.createdAt} />
+                          {entry.actorEmail ?? "System"}, <Timestamp value={entry.createdAt} />
                         </p>
                       </div>
                     </li>

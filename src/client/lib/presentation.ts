@@ -8,7 +8,7 @@ const day = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric",
 export function dateLabel(input: string, withTime = true) {
   const value = new Date(input);
   if (!Number.isFinite(value.getTime())) return "Date unavailable";
-  return withTime ? `${day.format(value)} · ${time.format(value)}` : day.format(value);
+  return withTime ? `${day.format(value)}, ${time.format(value)}` : day.format(value);
 }
 
 export function deviceLabel(agent: string | null) {

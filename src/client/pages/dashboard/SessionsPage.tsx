@@ -53,7 +53,7 @@ export function SessionsPage() {
                 <section key={String(current)} className="space-y-3">
                   <div className="row-head">
                     <h2 className="section-label">
-                      {current ? "This session" : `Other sessions · ${rows.length}`}
+                      {current ? "This session" : `Other sessions (${rows.length})`}
                     </h2>
                     {!current && rows.length > 1 && (
                       <ConfirmButton

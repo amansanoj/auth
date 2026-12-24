@@ -388,8 +388,7 @@ export function SecurityPage() {
                     {pk.backedUp ? "Backed up" : "Device-bound"}
                     {pk.createdAt && (
                       <>
-                        {" "}
-                        · Added <Timestamp value={pk.createdAt} short />
+                        , added <Timestamp value={pk.createdAt} short />
                       </>
                     )}
                   </p>

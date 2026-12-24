@@ -195,7 +195,7 @@ export function OverviewPage() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-[var(--text)]">{eventLabel(ev)}</p>
                     <p className="meta">
-                      {ev.userAgent && `${deviceLabel(ev.userAgent)} · `}
+                      {ev.userAgent && `${deviceLabel(ev.userAgent)}, `}
                       <Timestamp value={ev.createdAt} />
                     </p>
                   </div>

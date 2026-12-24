@@ -169,7 +169,7 @@ export function AdminUserDetailPage({
                       {data.user.banned && <Badge variant="destructive">Suspended</Badge>}
                     </div>
                     <p className="font-mono text-xs text-[var(--muted-foreground)] break-all">
-                      ID · {data.user.id}
+                      ID: {data.user.id}
                     </p>
                     <p className="meta">
                       Created <Timestamp value={data.user.createdAt} short />
@@ -369,7 +369,7 @@ export function AdminUserDetailPage({
                           {deviceLabel(s.userAgent)}
                         </p>
                         <p className="meta">
-                          {networkLabel(s.ipAddress)} · Signed in <Timestamp value={s.createdAt} />
+                          {networkLabel(s.ipAddress)}, signed in <Timestamp value={s.createdAt} />
                         </p>
                       </div>
                       {canManage && (

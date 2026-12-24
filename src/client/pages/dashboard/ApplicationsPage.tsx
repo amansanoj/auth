@@ -42,7 +42,7 @@ export function ApplicationsPage() {
               </Empty>
             ) : (
               <div className="space-y-4">
-                <p className="section-label">Connected applications · {data.grants.length}</p>
+                <p className="section-label">Connected applications ({data.grants.length})</p>
                 {data.grants.map((g) => (
                   <section key={g.id} className="panel">
                     <div className="panel-row">

@@ -143,7 +143,7 @@ function ConsentRequest({ search, retry }: { search: string; retry: () => void }
           )}
           {client.name && (
             <p className="font-mono text-xs text-[var(--muted-foreground)]">
-              Client ID · <bdi>{client.clientId}</bdi>
+              Client ID: <bdi>{client.clientId}</bdi>
             </p>
           )}
         </div>

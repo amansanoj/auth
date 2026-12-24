@@ -143,7 +143,7 @@ export function AdminInvitationsPage({ actorRole }: { actorRole: string }) {
                       {inv.email}
                     </p>
                     <p className="meta">
-                      Role: {inv.role} · Expires <Timestamp value={inv.expiresAt} />
+                      Role: {inv.role}, expires <Timestamp value={inv.expiresAt} />
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
