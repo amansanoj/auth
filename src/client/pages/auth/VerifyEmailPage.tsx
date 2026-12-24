@@ -26,7 +26,7 @@ export function VerifyEmailPage() {
       .then((res) => {
         if (res.error) {
           setStatus("error");
-          setMessage(res.error.message ?? "Verification link is invalid or expired.");
+          setMessage("This link is invalid or expired. Request a new one below.");
         } else {
           setStatus("verified");
           setMessage("Your email address has been verified.");
@@ -50,10 +50,12 @@ export function VerifyEmailPage() {
       });
       if (res.error) {
         setStatus("error");
-        setMessage(res.error.message ?? "Could not send verification email.");
+        setMessage("We couldn’t send a link. Please try again later.");
       } else {
         setStatus("idle");
-        setMessage("If an unverified account matches that email, a new link has been sent.");
+        setMessage(
+          "If an unverified account matches that address, you’ll receive a new link. Check your inbox and spam folder.",
+        );
       }
     } catch {
       setStatus("error");
@@ -66,32 +68,36 @@ export function VerifyEmailPage() {
   if (!token && !invalid && searchParams.has("continue")) {
     return (
       <AuthShell title="Continue to Auth" subtitle="Sign in to access your account.">
-        <Link to="/sign-in" className="underline">
+        <Link to="/sign-in" className="action-link">
           Continue to sign in
         </Link>
       </AuthShell>
     );
   }
   return (
-    <AuthShell title="Email verification" subtitle="Confirm ownership of your email address.">
+    <AuthShell
+      title="Verify your email"
+      subtitle={
+        status === "idle" && !message
+          ? "We’ll send a link to confirm your email before you sign in."
+          : undefined
+      }
+    >
       <div className="space-y-4">
-        {status === "verifying" && <Alert variant="info">Verifying your email address...</Alert>}
+        {status === "verifying" && <Alert variant="info">Verifying your email address…</Alert>}
         {status === "verified" && <Alert variant="success">{message}</Alert>}
-        {status === "error" && <Alert variant="destructive">{message}</Alert>}
+        {status === "error" && message && <Alert variant="destructive">{message}</Alert>}
         {status === "idle" && message && <Alert variant="info">{message}</Alert>}
 
         {status === "verified" ? (
-          <Link
-            to="/sign-in"
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius)] bg-[var(--primary)] text-sm font-medium text-[var(--primary-foreground)] hover:opacity-90"
-          >
+          <Link to="/sign-in" className="action-link">
             Continue to sign in
           </Link>
         ) : (
           status !== "verifying" && (
             <form onSubmit={handleResend} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="verify-email">Resend verification link</Label>
+                <Label htmlFor="verify-email">Email</Label>
                 <Input
                   id="verify-email"
                   type="email"
@@ -103,11 +109,11 @@ export function VerifyEmailPage() {
                   placeholder="you@example.com"
                 />
               </div>
-              <Button type="submit" variant="outline" className="w-full" disabled={resending}>
+              <Button type="submit" variant="primary" className="w-full" disabled={resending}>
                 <EnvelopeSimple size={16} aria-hidden="true" />
-                <span>{resending ? "Sending..." : "Send verification email"}</span>
+                <span>{resending ? "Sending…" : "Send verification email"}</span>
               </Button>
-              <Link to="/sign-in" className="block text-center text-sm underline">
+              <Link to="/sign-in" className="form-link block text-center">
                 Back to sign in
               </Link>
             </form>

@@ -2,9 +2,9 @@
 
 > One account for Aman Sanoj applications.
 
-Auth (`https://auth.amansanoj.com`) is the centralized, independent identity and authorization platform for the Aman Sanoj product ecosystem.
+Use Auth to sign in, manage your account and choose which applications can access your information.
 
-## Find your starting point
+## Get started
 
 - [Sign in](/sign-in) to manage your profile, passkeys and sessions.
 - [Secure your account](/docs/authentication-methods) with a passkey or authenticator.
@@ -15,5 +15,5 @@ Auth (`https://auth.amansanoj.com`) is the centralized, independent identity and
 
 Auth verifies your credentials directly. Applications redirect you here to sign in and approve access. You never need to enter your Auth password in a relying application.
 
-- **Strict isolation:** Host-only session cookies on `auth.amansanoj.com` are never shared across `*.amansanoj.com` subdomains.
-- **Protocols:** OAuth 2.1 (Authorization Code + mandatory PKCE `S256`), OpenID Connect Core 1.0, RFC 8707 resource indicators, RFC 9068 JWT access tokens, and WebAuthn passkeys.
+- **Session isolation.** Auth keeps its cookie on `auth.amansanoj.com`. Each application manages its own session.
+- **Application access.** Applications use [OAuth and OpenID Connect](/docs/oauth-oidc) to request permissions. Review and revoke access in [Applications](/applications).

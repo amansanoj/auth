@@ -1,6 +1,8 @@
-import { Devices, SignOut, Trash } from "@phosphor-icons/react";
-import { useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button, ConfirmButton } from "../../components/ui";
+import { Devices } from "@phosphor-icons/react";
+import { useState } from "react";
+import { Empty, PageHeader, Timestamp, useAccount } from "../../components/Account";
+import { Alert, Badge, ConfirmButton } from "../../components/ui";
+import { deviceLabel, networkLabel } from "../../lib/presentation";
 
 interface SessionItem {
   id: string;
@@ -11,127 +13,107 @@ interface SessionItem {
   isCurrent: boolean;
 }
 
-function describeDevice(agent: string | null) {
-  if (!agent) return "Unknown device";
-  const browser = /Edg/.test(agent)
-    ? "Edge"
-    : /Firefox|FxiOS/.test(agent)
-      ? "Firefox"
-      : /Chrome|CriOS/.test(agent)
-        ? "Chrome"
-        : /Safari/.test(agent)
-          ? "Safari"
-          : "Browser";
-  const system = agent.match(/iPhone|iPad|Android|Windows|Mac OS|Linux/)?.[0];
-  return system ? `${browser} on ${system}` : browser;
-}
-
 export function SessionsPage() {
-  const [sessions, setSessions] = useState<SessionItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadSessions = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/account/sessions");
-      if (!res.ok) throw new Error();
-      const data = (await res.json()) as { sessions: SessionItem[] };
-      setSessions(data.sessions);
-    } catch {
-      setError("Unable to load active sessions.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadSessions();
-  }, [loadSessions]);
-
-  const revokeSession = async (id: string) => {
-    const response = await fetch(`/api/account/sessions/${id}`, { method: "DELETE" });
+  const { data, pending, reload } = useAccount<{ sessions: SessionItem[] }>(
+    "/api/account/sessions",
+  );
+  const [notice, setNotice] = useState("");
+  const others = data?.sessions.filter((s) => !s.isCurrent) ?? [];
+  async function revoke(id?: string) {
+    const response = await fetch(
+      id
+        ? `/api/account/sessions/${encodeURIComponent(id)}`
+        : "/api/account/sessions/revoke-others",
+      { method: id ? "DELETE" : "POST" },
+    );
     if (!response.ok) throw new Error();
-    await loadSessions();
-  };
-
-  const revokeOthers = async () => {
-    const response = await fetch("/api/account/sessions/revoke-others", { method: "POST" });
-    if (!response.ok) throw new Error();
-    await loadSessions();
-  };
-
+    setNotice(id ? "Signed out of that session." : "Signed out of all other Auth sessions.");
+    reload();
+  }
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
-        <div>
-          <h1 className="text-3xl font-bold text-[var(--text)]">Sessions</h1>
-          <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-            Signing out here does not end sessions in connected applications.
-          </p>
-        </div>
-        {sessions.length > 1 && (
-          <ConfirmButton
-            type="button"
-            variant="outline"
-            size="sm"
-            action="Sign out other sessions"
-            description={
-              "Only this Auth session will remain signed in. Connected applications manage their own sessions."
-            }
-            onConfirm={revokeOthers}
-          >
-            <SignOut size={14} aria-hidden="true" />
-            <span>Sign out other sessions</span>
-          </ConfirmButton>
-        )}
-      </div>
-
-      {error && <Alert variant="destructive">{error}</Alert>}
-      {loading ? (
-        <p className="text-sm text-[var(--muted-foreground)]">Loading sessions…</p>
-      ) : (
-        <ul className="divide-y divide-[var(--border)]">
-          {sessions.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-start justify-between gap-4 p-4">
-              <div className="flex items-start gap-3">
-                <Devices
-                  size={20}
-                  className="mt-0.5 shrink-0 text-[var(--primary)]"
-                  aria-hidden="true"
-                />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-[var(--text)]">
-                      {describeDevice(s.userAgent)}
-                    </span>
-                    {s.isCurrent && <Badge variant="primary">Current</Badge>}
+      <PageHeader
+        title="Sessions"
+        description="Review where you’re signed in. Signing out of Auth won’t end independent sessions in connected applications."
+      />
+      {pending ??
+        (data && (
+          <>
+            {notice && <Alert variant="success">{notice}</Alert>}
+            {data.sessions.length === 0 ? (
+              <Empty title="No sessions to show">Refresh to check your sign-in status.</Empty>
+            ) : null}
+            {[true, false].map((current) => {
+              const rows = current ? data.sessions.filter((s) => s.isCurrent) : others;
+              if (!rows.length) return null;
+              return (
+                <section key={String(current)}>
+                  <div className="row-head">
+                    <h2 className="index-label">
+                      {current ? "This session" : `Other sessions · ${rows.length}`}
+                    </h2>
+                    {!current && rows.length > 1 && (
+                      <ConfirmButton
+                        action="Sign out other sessions"
+                        description="Only this Auth session will stay signed in. You’ll need to sign in again in other browsers."
+                        onConfirm={() => revoke()}
+                        variant="outline"
+                        size="sm"
+                        type="button"
+                      >
+                        Sign out other sessions
+                      </ConfirmButton>
+                    )}
                   </div>
-                  <p className="mt-1 font-mono text-xs text-[var(--muted-foreground)]">
-                    {s.ipAddress ?? "IP unavailable"} · Created{" "}
-                    {new Date(s.createdAt).toLocaleString()} · Expires{" "}
-                    {new Date(s.expiresAt).toLocaleString()}
-                  </p>
-                </div>
-              </div>
-              {!s.isCurrent && (
-                <ConfirmButton
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  action="Sign out this device"
-                  description={"This browser will need to sign in again to access Auth."}
-                  onConfirm={() => revokeSession(s.id)}
-                >
-                  <Trash size={14} aria-hidden="true" />
-                  <span>Revoke</span>
-                </ConfirmButton>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+                  <ul>
+                    {rows.map((s) => (
+                      <li key={s.id} className="record">
+                        <div className="min-w-0">
+                          <div className="flex gap-2 items-center">
+                            <Devices size={20} aria-hidden="true" />
+                            <h3 className="record-title">{deviceLabel(s.userAgent)}</h3>
+                          </div>
+                          <p className="meta mt-1">
+                            Signed in <Timestamp value={s.createdAt} />
+                          </p>
+                          <details className="mt-1">
+                            <summary>Session details</summary>
+                            <dl className="detail-grid">
+                              <dt>IP address</dt>
+                              <dd>
+                                <code>{networkLabel(s.ipAddress)}</code>
+                              </dd>
+                              <dt>Expires</dt>
+                              <dd>
+                                <Timestamp value={s.expiresAt} />
+                              </dd>
+                              <dt>Browser details</dt>
+                              <dd className="meta">{s.userAgent || "Not reported"}</dd>
+                            </dl>
+                          </details>
+                        </div>
+                        {current ? (
+                          <Badge variant="primary">Current</Badge>
+                        ) : (
+                          <ConfirmButton
+                            variant="outline"
+                            size="sm"
+                            type="button"
+                            action="Sign out session"
+                            description={`Sign out ${deviceLabel(s.userAgent)} at ${networkLabel(s.ipAddress)}? That browser will need to sign in again.`}
+                            onConfirm={() => revoke(s.id)}
+                          >
+                            Sign out
+                          </ConfirmButton>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </>
+        ))}
     </div>
   );
 }

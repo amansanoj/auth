@@ -1,9 +1,11 @@
 import {
   AppWindow,
+  BookOpen,
   ClockCounterClockwise,
   Devices,
   GearSix,
   House,
+  List,
   ShieldCheck,
   SignOut,
   User,
@@ -12,101 +14,116 @@ import { type ReactNode, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { authClient } from "../lib/auth-client";
 import { ThemeToggle } from "./ThemeToggle";
+import { Alert, Button, Modal } from "./ui";
 
 export function BrandMark() {
   return (
-    <Link
-      to="/"
-      className="inline-flex shrink-0 items-center gap-2.5 text-base font-semibold tracking-tight text-[var(--text)]"
-    >
+    <Link to="/" className="brand-lockup">
       <span className="brand-symbol" aria-hidden="true" />
-      <span style={{ fontFamily: "var(--font-display)" }}>Auth</span>
+      Auth
     </Link>
   );
 }
 
-export function AuthShell({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  children: ReactNode;
-}) {
+function Frame({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--background)]">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[var(--radius)] focus:bg-[var(--primary)] focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-[var(--primary-foreground)]"
-      >
-        Skip to content
-      </a>
-      <header className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3 sm:px-6">
-        <BrandMark />
-        <div className="flex items-center gap-3">
-          <Link
-            to="/docs"
-            className="text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--text)]"
-          >
-            Docs
-          </Link>
-          <ThemeToggle />
+    <div className="site">
+      <header className="site-head">
+        <a href="#main-content" className="skip">
+          Skip to content
+        </a>
+        <div className="frame">
+          <BrandMark />
+          <div className="flex items-center gap-2 sm:gap-5">
+            <Link to="/docs" className="docs-link" aria-label="Docs">
+              <BookOpen size={19} aria-hidden="true" />
+              <span className="hidden sm:inline">Docs</span>
+            </Link>
+            <ThemeToggle />
+            {actions}
+          </div>
         </div>
       </header>
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="flex flex-1 items-center justify-center px-6 py-8 outline-none"
-      >
-        <div className="w-full auth-form max-w-sm">
-          <div className="mb-6">
-            <h1 className="text-3xl font-bold text-[var(--text)]">{title}</h1>
-            {subtitle && (
-              <p className="mt-1.5 text-sm text-[var(--muted-foreground)]">{subtitle}</p>
-            )}
-          </div>
-          <div className="text-sm">{children}</div>
-        </div>
-      </main>
-      <footer className="flex items-center justify-between px-4 py-4 text-xs text-[var(--muted-foreground)] sm:px-6">
+      {children}
+      <footer className="frame site-foot">
         <a href="https://amansanoj.com">Aman Sanoj</a>
-        <div className="flex items-center gap-4">
-          <Link to="/privacy" className="hover:text-[var(--text)]">
-            Privacy
-          </Link>
-          <Link to="/docs" className="hover:text-[var(--text)]">
-            Documentation
-          </Link>
-        </div>
+        <Link to="/privacy">Privacy</Link>
       </footer>
     </div>
   );
 }
 
+export function PublicShell({ children }: { children: ReactNode }) {
+  return (
+    <Frame>
+      <main id="main-content" tabIndex={-1} className="public-body">
+        {children}
+      </main>
+    </Frame>
+  );
+}
+
+const context: Record<string, string> = {
+  "/sign-in": "Aman Sanoj account",
+  "/register": "Account registration",
+  "/forgot-password": "Account recovery",
+  "/reset-password": "Account recovery",
+  "/verify-email": "Email verification",
+  "/two-factor": "Sign-in · Step 2",
+  "/consent": "Application access",
+  "/error": "Account access",
+};
+
+export function AuthShell({
+  title,
+  subtitle,
+  children,
+}: { title: string; subtitle?: string; children: ReactNode }) {
+  const { pathname } = useLocation();
+  return (
+    <PublicShell>
+      <div className={pathname === "/consent" ? "auth-form consent-form" : "auth-form"}>
+        <header className="mb-6">
+          <p className="index-label">{context[pathname] ?? "Auth"}</p>
+          <h1 className="page-title">{title}</h1>
+          {subtitle && <p className="description">{subtitle}</p>}
+        </header>
+        {children}
+      </div>
+    </PublicShell>
+  );
+}
+
+const groups = [
+  {
+    label: "Account",
+    items: [
+      { to: "/", label: "Overview", icon: House },
+      { to: "/profile", label: "Profile", icon: User },
+    ],
+  },
+  {
+    label: "Access",
+    items: [
+      { to: "/security", label: "Security", icon: ShieldCheck },
+      { to: "/sessions", label: "Sessions", icon: Devices },
+      { to: "/applications", label: "Applications", icon: AppWindow },
+      { to: "/activity", label: "Activity", icon: ClockCounterClockwise },
+    ],
+  },
+  { label: "Management", items: [{ to: "/admin", label: "Administration", icon: GearSix }] },
+];
+
 export function DashboardShell({
   user,
   children,
-}: {
-  user: { name: string; email: string; role?: string };
-  children: ReactNode;
-}) {
-  const location = useLocation();
+}: { user: { name: string; email: string; role?: string }; children: ReactNode }) {
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-
-  const navItems = [
-    { to: "/", label: "Overview", icon: House },
-    { to: "/profile", label: "Profile", icon: User },
-    { to: "/security", label: "Security", icon: ShieldCheck },
-    { to: "/sessions", label: "Sessions", icon: Devices },
-    { to: "/applications", label: "Applications", icon: AppWindow },
-    { to: "/activity", label: "Activity", icon: ClockCounterClockwise },
-    ...(user.role === "admin" ? [{ to: "/admin", label: "Admin", icon: GearSix }] : []),
-  ];
-
+  const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const handleSignOut = async () => {
+  async function signOut() {
     setLeaving(true);
     setFailed(false);
     try {
@@ -114,100 +131,77 @@ export function DashboardShell({
       if (result.error) throw new Error();
       navigate("/sign-in", { replace: true });
     } catch {
-      setLeaving(false);
       setFailed(true);
+      setLeaving(false);
     }
-  };
-
-  return (
-    <div className="flex min-h-dvh flex-col bg-[var(--background)]">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[var(--radius)] focus:bg-[var(--primary)] focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-[var(--primary-foreground)]"
-      >
-        Skip to content
-      </a>
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--background)] px-4 py-3 sm:px-6">
-        <div className="flex min-w-0 items-center gap-4 overflow-hidden pr-2">
-          <BrandMark />
-          <span className="hidden min-w-0 truncate text-sm text-[var(--muted-foreground)] sm:inline">
-            {user.email}
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
-            to="/docs"
-            className="text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--text)]"
-          >
-            Docs
-          </Link>
-          <ThemeToggle />
-          <button
-            type="button"
-            aria-label="Sign out"
-            disabled={leaving}
-            onClick={handleSignOut}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] px-3 text-xs font-medium text-[var(--text)] hover:bg-[var(--muted)]"
-          >
-            <SignOut size={14} aria-hidden="true" />
-            <span className="hidden sm:inline">Sign out</span>
-          </button>
-        </div>
-      </header>
-
-      {failed && (
-        <p role="alert" className="text-center text-sm text-[var(--destructive)]">
-          Could not sign out. Check your connection and try again.
-        </p>
-      )}
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 md:flex-row md:px-6 md:py-10 md:gap-12">
-        <nav aria-label="Account sections" className="w-full shrink-0 md:w-48">
-          <label className="flex items-center justify-between gap-4 border-b border-[var(--border)] pb-3 text-sm font-medium md:hidden">
-            Account
-            <select
-              value={location.pathname}
-              onChange={(event) => navigate(event.target.value)}
-              className="min-h-11 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--background)] px-3"
+  }
+  const visible = user.role === "admin" ? groups : groups.slice(0, 2);
+  const active = visible.find((group) => group.items.some((item) => item.to === pathname));
+  const navigation = (
+    <div className="account-links">
+      {visible.map((group) => (
+        <div key={group.label}>
+          <p className="index-label">{group.label}</p>
+          {group.items.map(({ icon: Icon, label, to }) => (
+            <Link
+              to={to}
+              key={to}
+              onClick={() => setOpen(false)}
+              aria-current={pathname === to ? "page" : undefined}
             >
-              {navItems.map((item) => (
-                <option key={item.to} value={item.to}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <ul className="hidden gap-1 md:flex md:flex-col md:sticky md:top-20">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = location.pathname === item.to;
-              return (
-                <li key={item.to} className="shrink-0">
-                  <Link
-                    to={item.to}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex min-h-10 items-center gap-2.5 rounded-[var(--radius)] px-3 text-sm font-medium transition-colors ${
-                      active
-                        ? "bg-[var(--primary)]/10 text-[var(--primary)]"
-                        : "text-[var(--muted-foreground)] hover:bg-[var(--muted)]/60 hover:text-[var(--text)]"
-                    }`}
-                  >
-                    <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="account-content min-w-0 flex-1 outline-none"
+              <Icon size={19} weight={pathname === to ? "fill" : "regular"} aria-hidden="true" />
+              {label}
+            </Link>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <Frame
+      actions={
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={signOut}
+          disabled={leaving}
+          aria-label="Sign out"
         >
+          <SignOut aria-hidden="true" size={19} />
+          <span className="hidden sm:inline">{leaving ? "Signing out…" : "Sign out"}</span>
+        </Button>
+      }
+    >
+      <div className="frame account-grid">
+        <nav aria-label="Account sections">
+          <div className="hidden md:block">{navigation}</div>
+          <div className="md:hidden flex items-center justify-between">
+            <button
+              className="inline-flex items-center gap-2 text-sm min-h-11 font-medium"
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              onClick={() => setOpen(true)}
+            >
+              <List size={20} aria-hidden="true" />
+              Account menu
+            </button>
+            <span className="index-label">{active?.label}</span>
+          </div>
+          <Modal open={open} title="Your account" onClose={() => setOpen(false)}>
+            {navigation}
+          </Modal>
+        </nav>
+        <main id="main-content" tabIndex={-1} className="account-content">
+          {failed && (
+            <Alert variant="destructive">
+              Couldn’t sign out. Check your connection and try again.
+            </Alert>
+          )}
           {children}
         </main>
       </div>
-    </div>
+    </Frame>
   );
 }

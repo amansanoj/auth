@@ -83,6 +83,20 @@ writeFileSync(
 // 1. Emit client bundle JSON
 writeFileSync(join(GENERATED_DIR, "docs-data.json"), `${JSON.stringify(pages, null, 2)}\n`);
 
+// The policy uses the same prose without loading the documentation framework.
+const privacy = pages.find((page) => page.slug === "privacy");
+if (!privacy) throw new Error("Missing privacy policy");
+const [intro, ...sectionsText] = privacy.body.split("\n\n## ");
+const policy = {
+  description: privacy.description,
+  intro,
+  sections: sectionsText.map((section) => {
+    const [heading, ...paragraphs] = section.split("\n\n");
+    return { heading, paragraphs };
+  }),
+};
+writeFileSync(join(GENERATED_DIR, "privacy.json"), `${JSON.stringify(policy, null, 2)}\n`);
+
 // 2. Emit flat per-page Markdown files at /docs/<slug>.md
 for (const page of pages) {
   const md = `# ${page.title}\n\n> ${page.description}\n\n${page.body}\n`;
@@ -90,13 +104,29 @@ for (const page of pages) {
 }
 
 // Build a public, static Fumadocs index with heading-level destinations.
+function searchContent(body: string) {
+  const data = structure(body, [remarkGfm]);
+  // Keep native page/heading ranking. Split long prose at sentence boundaries
+  // so later matches stay searchable without displaying whole paragraphs.
+  data.contents = data.contents.flatMap((item) => {
+    if (item.table) return [item];
+    const prose = item.content
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replaceAll("**", "")
+      .replaceAll("`", "");
+    if (prose.length <= 145) return [{ ...item, content: prose }];
+    return prose.split(/(?<=[.!?])\s+(?=[A-Z])/).map((content) => ({ ...item, content }));
+  });
+  return data;
+}
+
 const search = createSearchAPI("advanced", {
   indexes: pages.map(({ slug, title, description, url, body }) => ({
     id: slug,
     title,
     description,
     url,
-    structuredData: structure(body, [remarkGfm]),
+    structuredData: searchContent(body),
   })),
 });
 writeFileSync(

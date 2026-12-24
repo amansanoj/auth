@@ -19,6 +19,7 @@ import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import pages from "../../generated/docs-data.json";
+import { usePublicMetadata } from "./usePublicMetadata";
 import "./docs.css";
 
 const DocsSearch = lazy(() => import("./DocsSearch"));
@@ -62,11 +63,17 @@ export function DocsPage() {
   const { slug = "overview" } = useParams();
   const { hash, pathname } = useLocation();
   const page = pages.find((item) => item.slug === slug);
+  const title = page ? `${page.title} | Auth documentation` : "Page not found | Auth";
+  usePublicMetadata(
+    title,
+    page?.description ?? "This documentation page could not be found.",
+    page ? "index, follow" : "noindex, follow",
+  );
   useEffect(() => {
-    document.title = page ? `${page.title} | Auth documentation` : "Page not found | Auth";
+    document.title = title;
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
     else window.scrollTo(0, 0);
-  }, [page, hash]);
+  }, [title, hash]);
 
   if (page && pathname !== page.url) return <Navigate replace to={page.url + hash} />;
   const markdownUrl = `/docs/${slug}.md`;
@@ -108,6 +115,12 @@ export function DocsPage() {
             >
               <link rel="canonical" href={`https://auth.amansanoj.com${page.url}`} />
               <link rel="alternate" type="text/markdown" href={markdownUrl} />
+              <link
+                rel="alternate"
+                type="text/plain"
+                href="/llms.txt"
+                title="Documentation index"
+              />
               <div className="flex flex-col gap-3 border-b border-fd-border pb-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <DocsTitle>{page.title}</DocsTitle>

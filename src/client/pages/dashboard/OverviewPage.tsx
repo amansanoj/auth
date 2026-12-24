@@ -1,15 +1,7 @@
-import {
-  AppWindow,
-  CaretRight,
-  Devices,
-  Fingerprint,
-  ShieldCheck,
-  User,
-} from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Badge } from "../../components/ui";
-
+import { PageHeader, Timestamp, useAccount } from "../../components/Account";
+import { Badge } from "../../components/ui";
+import { deviceLabel } from "../../lib/presentation";
 interface OverviewData {
   user: {
     id: string;
@@ -36,92 +28,111 @@ interface OverviewData {
 }
 
 export function OverviewPage() {
-  const [data, setData] = useState<OverviewData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch("/api/account/overview")
-      .then(async (res) => {
-        if (!res.ok) throw new Error("Failed to load overview");
-        return res.json() as Promise<OverviewData>;
-      })
-      .then(setData)
-      .catch(() => setError("Unable to load account overview."));
-  }, []);
-
-  if (error) return <Alert variant="destructive">{error}</Alert>;
-  if (!data) return <p className="text-sm text-[var(--muted-foreground)]">Loading overview…</p>;
-
-  const rows = [
-    {
-      to: "/profile",
-      icon: User,
-      title: "Profile",
-      detail: "Change your name or email and download your data",
-    },
-    {
-      to: "/security",
-      icon: Fingerprint,
-      title: "Passkeys",
-      detail: data.methods.passkeyCount
-        ? `${data.methods.passkeyCount} registered · Manage your keys`
-        : "Add a passkey to sign in with your device",
-    },
-    {
-      to: "/security#two-factor",
-      icon: ShieldCheck,
-      title: "Two-factor authentication",
-      detail: data.methods.twoFactorEnabled
-        ? "Enabled · Manage your recovery codes"
-        : "Protect password sign-ins with an authenticator app",
-    },
-    {
-      to: "/sessions",
-      icon: Devices,
-      title: "Sessions",
-      detail: `${data.counts.sessions} active · Review signed-in devices`,
-    },
-    {
-      to: "/applications",
-      icon: AppWindow,
-      title: "Connected applications",
-      detail: data.counts.applications
-        ? `${data.counts.applications} connected · Review permissions`
-        : "No applications have access to your account",
-    },
-  ];
+  const { data, pending } = useAccount<OverviewData>("/api/account/overview");
+  const activity = useAccount<{
+    events: { description: string; createdAt: string; userAgent: string | null }[];
+  }>("/api/account/activity?limit=1");
+  if (pending || !data) return pending;
+  const { user, methods, counts } = data;
+  const last = activity.data?.events[0];
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold">{data.user.name}</h1>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-          <span>{data.user.email}</span>
-          <Badge variant={data.user.emailVerified ? "success" : "neutral"}>
-            {data.user.emailVerified ? "Verified" : "Unverified"}
-          </Badge>
+    <div className="space-y-7">
+      <PageHeader
+        title={user.name}
+        description={user.email}
+        action={
+          <Link to="/profile" className="action-link outline">
+            Edit profile
+          </Link>
+        }
+      />
+      <div className="flex items-center flex-wrap gap-3">
+        <Badge variant={user.emailVerified ? "success" : "neutral"}>
+          {user.emailVerified ? "Email verified" : "Email unverified"}
+        </Badge>
+        {!user.emailVerified && (
+          <Link to="/verify-email" className="form-link">
+            Verify email
+          </Link>
+        )}
+        <span className="meta">
+          Member since <Timestamp short value={user.createdAt} />
+        </span>
+      </div>
+      <section>
+        <div className="row-head">
+          <h2>Sign-in methods</h2>
+          <Link className="form-link" to="/security">
+            Manage security
+          </Link>
         </div>
-        <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-          Account created{" "}
-          {new Date(data.user.createdAt).toLocaleDateString(undefined, { dateStyle: "long" })}
-        </p>
-      </header>
-      <ul className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
-        {rows.map(({ to, title, detail, icon: Icon }) => (
-          <li key={to}>
-            <Link
-              to={to}
-              className="flex items-center gap-4 py-5 px-2 hover:bg-[var(--muted)] focus-visible:bg-[var(--muted)]"
-            >
-              <Icon size={22} className="shrink-0 text-[var(--primary)]" aria-hidden="true" />
-              <span className="flex-1">
-                <span className="block font-medium">{title}</span>
-                <span className="block text-sm text-[var(--muted-foreground)]">{detail}</span>
-              </span>
-              <CaretRight aria-hidden="true" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+        <dl className="summary-grid">
+          <div>
+            <dt>Passkeys</dt>
+            <dd>{methods.passkeyCount ? `${methods.passkeyCount} registered` : "None added"}</dd>
+          </div>
+          <div>
+            <dt>Password</dt>
+            <dd>{methods.hasPassword ? "Configured" : "Not set"}</dd>
+          </div>
+          <div>
+            <dt>Authenticator</dt>
+            <dd>{methods.twoFactorEnabled ? "Enabled" : "Not set up"}</dd>
+          </div>
+        </dl>
+        {!methods.passkeyCount && (
+          <p className="meta mt-4">
+            Use your device or a security key to sign in without a password.{" "}
+            <Link to="/security">Add a passkey</Link>
+          </p>
+        )}
+        {methods.twoFactorEnabled && (
+          <p className="meta mt-4">
+            Keep a copy of your recovery codes somewhere you can access without your phone.
+          </p>
+        )}
+      </section>
+      <section>
+        <h2>Account access</h2>
+        <div className="mt-4 grid gap-5 sm:grid-cols-2">
+          <div>
+            <p className="index-label">Sessions · {counts.sessions}</p>
+            <p className="mt-1">
+              <Link to="/sessions" className="form-link">
+                Review signed-in devices
+              </Link>
+            </p>
+          </div>
+          <div>
+            <p className="index-label">Applications · {counts.applications}</p>
+            <p className="mt-1">
+              <Link to="/applications" className="form-link">
+                View connected applications
+              </Link>
+            </p>
+          </div>
+        </div>
+      </section>
+      <section>
+        <div className="row-head">
+          <h2>Latest activity</h2>
+          <Link className="form-link" to="/activity">
+            View activity
+          </Link>
+        </div>
+        {activity.pending ??
+          (last ? (
+            <div className="mt-3">
+              <p className="font-medium">{last.description}</p>
+              <p className="meta">
+                {last.userAgent && `${deviceLabel(last.userAgent)} · `}
+                <Timestamp value={last.createdAt} />
+              </p>
+            </div>
+          ) : (
+            <p className="meta">No activity recorded.</p>
+          ))}
+      </section>
     </div>
   );
 }

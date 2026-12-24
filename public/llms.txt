@@ -15,7 +15,7 @@
 - [API reference](https://auth.amansanoj.com/docs/api-reference.md): Account, administrative, health, and policy endpoints.
 - [Deployment](https://auth.amansanoj.com/docs/deployment.md): Cloudflare Workers, D1 migrations, secrets, and Git integration.
 - [Backup and recovery](https://auth.amansanoj.com/docs/backup-and-recovery.md): D1 snapshots, JWKS key implications, and secret rotation.
-- [Privacy and data handling](https://auth.amansanoj.com/docs/privacy.md): Stored data, external network requests, retention, and deletion.
+- [Privacy and data handling](https://auth.amansanoj.com/docs/privacy.md): How Auth uses your account information and what you can export or delete.
 - [Troubleshooting](https://auth.amansanoj.com/docs/troubleshooting.md): Diagnose sign-in, email delivery and authorization failures.
 
 ## Discovery & Specifications

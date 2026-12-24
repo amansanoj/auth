@@ -1,62 +1,45 @@
 import { Link } from "react-router-dom";
-import { BrandMark } from "../../components/Layout";
-import { ThemeToggle } from "../../components/ThemeToggle";
+import { PublicShell } from "../../components/Layout";
+import policy from "../../generated/privacy.json";
+import { usePublicMetadata } from "./usePublicMetadata";
 
 export function PrivacyPage() {
+  usePublicMetadata("Privacy policy | Auth", policy.description);
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--background)]">
-      <header className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3 sm:px-6">
-        <BrandMark />
-        <div className="flex items-center gap-4">
+    <PublicShell>
+      <article className="mx-auto w-full max-w-[70ch] space-y-8 leading-[1.65]">
+        <link rel="canonical" href="https://auth.amansanoj.com/privacy" />
+        <header className="space-y-3 border-b border-[var(--border)] pb-6">
+          <h1 className="text-[2rem] font-bold leading-[1.2]">Privacy policy</h1>
+          <p>{policy.intro}</p>
+        </header>
+        {policy.sections.map(({ heading, paragraphs }, index) => (
+          <section key={heading} className="space-y-3">
+            <h2 className="flex items-baseline gap-3 text-2xl font-semibold leading-[1.3]">
+              <span
+                aria-hidden="true"
+                className="font-mono text-sm tabular-nums text-[var(--brand-gold-ink)]"
+              >
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              {heading}
+            </h2>
+            {paragraphs.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </section>
+        ))}
+        <p className="border-t border-[var(--border)] pt-5">
+          To export your data or delete your account, open{" "}
           <Link
-            to="/docs"
-            className="text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--text)]"
+            to="/profile"
+            className="font-medium text-[var(--primary)] underline underline-offset-4"
           >
-            Docs
+            Profile
           </Link>
-          <ThemeToggle />
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-10 sm:px-6">
-        <div className="border-b border-[var(--border)] pb-6">
-          <h1 className="text-3xl font-semibold text-[var(--text)]">Privacy Policy</h1>
-          <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-            How Auth stores and processes identity data.
-          </p>
-        </div>
-
-        <section className="space-y-2 text-sm leading-relaxed text-[var(--muted-foreground)]">
-          <h2 className="text-lg font-semibold text-[var(--text)]">Data Stored</h2>
-          <p>
-            Auth stores only the data required to authenticate you and issue authorized tokens: your
-            name, email address, hashed password (if configured), passkey public keys, encrypted
-            TOTP secrets, active session metadata, OAuth consent records, and security activity
-            logs.
-          </p>
-        </section>
-
-        <section className="space-y-2 text-sm leading-relaxed text-[var(--muted-foreground)]">
-          <h2 className="text-lg font-semibold text-[var(--text)]">No Third-Party Tracking</h2>
-          <p>
-            Auth does not use third-party analytics, advertising trackers, or external social
-            identity providers. Authentication cookies are strictly host-only on{" "}
-            <code className="text-[var(--text)]">auth.amansanoj.com</code>.
-          </p>
-        </section>
-
-        <section className="space-y-2 text-sm leading-relaxed text-[var(--muted-foreground)]">
-          <h2 className="text-lg font-semibold text-[var(--text)]">Export & Deletion</h2>
-          <p>
-            You may export your identity data or permanently delete your Auth account at any time
-            from the{" "}
-            <Link to="/profile" className="font-medium text-[var(--primary)] hover:underline">
-              Profile
-            </Link>{" "}
-            settings page.
-          </p>
-        </section>
-      </main>
-    </div>
+          .
+        </p>
+      </article>
+    </PublicShell>
   );
 }

@@ -21,7 +21,7 @@ export function ResetPasswordPage() {
         title="Reset link unavailable"
         subtitle="This link is missing, invalid or expired."
       >
-        <Link to="/forgot-password" className="underline">
+        <Link to="/forgot-password" className="action-link">
           Request a new reset link
         </Link>
       </AuthShell>
@@ -43,7 +43,11 @@ export function ResetPasswordPage() {
         token,
       });
       if (res.error) {
-        setError(res.error.message ?? "Reset token is invalid or expired.");
+        setError(
+          res.error.code === "INVALID_TOKEN"
+            ? "This reset link is invalid or expired."
+            : "We couldn’t change your password. Try again or request a new link.",
+        );
         return;
       }
       setDone(true);
@@ -56,14 +60,18 @@ export function ResetPasswordPage() {
 
   return (
     <AuthShell
-      title="Choose new password"
-      subtitle="Resetting your password signs out existing sessions. MFA remains active."
+      title={done ? "Password changed" : "Choose a new password"}
+      subtitle={
+        done
+          ? "Sign in again on your devices with your new password."
+          : "This will sign you out on all devices. Your two-factor settings won’t change."
+      }
     >
       <div className="space-y-4">
         {error && (
           <Alert variant="destructive">
             {error}{" "}
-            <Link to="/forgot-password" className="underline">
+            <Link to="/forgot-password" className="form-link">
               Request a new link
             </Link>
           </Alert>
@@ -71,10 +79,7 @@ export function ResetPasswordPage() {
         {done ? (
           <div className="space-y-4">
             <Alert variant="success">Your password has been updated.</Alert>
-            <Link
-              to="/sign-in"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius)] bg-[var(--primary)] text-sm font-medium text-[var(--primary-foreground)] hover:opacity-90"
-            >
+            <Link to="/sign-in" className="action-link">
               Sign in
             </Link>
           </div>
@@ -98,7 +103,7 @@ export function ResetPasswordPage() {
             </div>
             <Button type="submit" variant="primary" className="w-full" disabled={loading}>
               <Key size={16} aria-hidden="true" />
-              <span>{loading ? "Updating..." : "Update password"}</span>
+              <span>{loading ? "Updating…" : "Update password"}</span>
             </Button>
           </form>
         )}

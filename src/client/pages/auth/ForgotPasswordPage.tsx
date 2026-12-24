@@ -21,7 +21,7 @@ export function ForgotPasswordPage() {
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (res.error) {
-        setError(res.error.message ?? "Unable to request password reset.");
+        setError("We couldn’t request a reset link. Please try again later.");
         return;
       }
       setSent(true);
@@ -33,12 +33,19 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <AuthShell title="Reset password" subtitle="Request a single-use password reset link.">
+    <AuthShell
+      title={sent ? "Check your inbox" : "Reset password"}
+      subtitle={
+        sent
+          ? "Check your spam folder if the message doesn’t arrive."
+          : "Enter your account email to request a single-use reset link."
+      }
+    >
       <div className="space-y-4">
         {error && <Alert variant="destructive">{error}</Alert>}
         {sent ? (
           <Alert variant="success">
-            If an account exists for that email address, a password reset link has been sent.
+            If an account exists for that address, you’ll receive a link to choose a new password.
           </Alert>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -46,6 +53,7 @@ export function ForgotPasswordPage() {
               <Label htmlFor="forgot-email">Email</Label>
               <Input
                 id="forgot-email"
+                name="email"
                 type="email"
                 autoComplete="email"
                 required
@@ -56,12 +64,12 @@ export function ForgotPasswordPage() {
             </div>
             <Button type="submit" variant="primary" className="w-full" disabled={loading}>
               <EnvelopeSimple size={16} aria-hidden="true" />
-              <span>{loading ? "Sending..." : "Send reset link"}</span>
+              <span>{loading ? "Sending…" : "Send reset link"}</span>
             </Button>
           </form>
         )}
-        <div className="border-t border-[var(--border)] pt-4 text-center text-xs">
-          <Link to="/sign-in" className="font-medium text-[var(--primary)] hover:underline">
+        <div className="text-center text-sm">
+          <Link to="/sign-in" className="form-link">
             Back to sign in
           </Link>
         </div>

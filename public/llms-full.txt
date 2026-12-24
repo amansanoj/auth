@@ -2,9 +2,9 @@
 
 One account for Aman Sanoj applications.
 
-Auth (`https://auth.amansanoj.com`) is the centralized, independent identity and authorization platform for the Aman Sanoj product ecosystem.
+Use Auth to sign in, manage your account and choose which applications can access your information.
 
-## Find your starting point
+## Get started
 
 - [Sign in](/sign-in) to manage your profile, passkeys and sessions.
 - [Secure your account](/docs/authentication-methods) with a passkey or authenticator.
@@ -15,8 +15,8 @@ Auth (`https://auth.amansanoj.com`) is the centralized, independent identity and
 
 Auth verifies your credentials directly. Applications redirect you here to sign in and approve access. You never need to enter your Auth password in a relying application.
 
-- **Strict isolation:** Host-only session cookies on `auth.amansanoj.com` are never shared across `*.amansanoj.com` subdomains.
-- **Protocols:** OAuth 2.1 (Authorization Code + mandatory PKCE `S256`), OpenID Connect Core 1.0, RFC 8707 resource indicators, RFC 9068 JWT access tokens, and WebAuthn passkeys.
+- **Session isolation.** Auth keeps its cookie on `auth.amansanoj.com`. Each application manages its own session.
+- **Application access.** Applications use [OAuth and OpenID Connect](/docs/oauth-oidc) to request permissions. Review and revoke access in [Applications](/applications).
 
 ---
 
@@ -55,19 +55,18 @@ Production defaults to `REGISTRATION_POLICY=owner_only`. Set `OWNER_BOOTSTRAP_EM
 
 Passkeys, email and password, TOTP MFA, and recovery codes.
 
-Auth supports phishing-resistant passkeys and credential-based authentication with TOTP MFA.
+Use a passkey or sign in with your email address and password. Open [Profile](/profile) to update your name or email. Manage sign-in methods in [Security](/security).
 
 ## Passkeys and security keys
 
-Open [Security](/security), name the device and choose **Add passkey**. Complete the prompt on your device. Keep another way to sign in before removing an old passkey.
+Name the device and choose **Add passkey**. Complete the prompt on your device. Keep another way to sign in before removing an old passkey.
 
-- Scoped strictly to `rpID: "auth.amansanoj.com"` in production.
-- Supports conditional mediation (browser autofill), multiple passkeys per account, labeling, and removal with last-method protection.
+Production passkeys are registered for `auth.amansanoj.com`. You can register multiple passkeys, rename them and remove unused keys.
 
 ## Email and password
 
 - Passphrases between 12 and 128 characters (no arbitrary character-class rules).
-- Privacy-preserving HaveIBeenPwned k-anonymity check (5-char SHA-1 prefix; ignores `:0` padded entries).
+- Auth checks new passwords against known breaches using a short hash prefix.
 - Email verification required before sign-in in production.
 
 ## Two-factor authentication and recovery codes
@@ -169,13 +168,13 @@ Use Auth as the authorization server for a remote Model Context Protocol (MCP) s
 ## Resource boundaries
 
 - **Auth** authenticates the user, presents consent, and issues resource-bound RFC 9068 JWT access tokens (`aud = resource`).
-- **Parts (resource server)** serves RFC 9728 `/.well-known/oauth-protected-resource`, validates JWT signatures against Auth's JWKS, verifies `iss`, `aud`, `exp`, and `scope`, and enforces resource ownership.
+- **The resource server** must serve RFC 9728 `/.well-known/oauth-protected-resource`, validate JWT signatures against Auth's JWKS, verify `iss`, `aud`, `exp`, and `scope`, and enforce resource ownership.
 
 ## Client registration
 
 | Client type | Status | Notes |
 | --- | --- | --- |
-| Pre-registered confidential client | Configured | `client_secret_basic` + PKCE `S256` |
+| Pre-registered confidential client | Supported | `client_secret_basic` + PKCE `S256` |
 | Pre-registered public client | Supported | `token_endpoint_auth_method: "none"` + PKCE `S256` |
 | Dynamic client registration (DCR) | Disabled | Disabled (`allowDynamicClientRegistration: false`) to prevent unauthenticated client spam |
 | Client ID metadata documents (CIMD) | Not enabled | Register each client in advance |
@@ -239,8 +238,8 @@ Auth deploys via Cloudflare's native Git integration on `main`.
 
 ## Infrastructure
 
-- **Worker:** `auth` (`auth.amansanoj.com`)
-- **Database:** Cloudflare D1 (`auth-db`)
+- **Public origin:** `https://auth.amansanoj.com`
+- **Database:** Cloudflare D1
 - **Transactional email:** Cloudflare Email Sending (`EMAIL` binding) using structured sender `Auth <auth@mail.amansanoj.com>` (`EMAIL_FROM_ADDRESS` and `EMAIL_FROM_NAME` in `wrangler.jsonc`)
 - **Build:** Install with `bun install --frozen-lockfile`, migrate an isolated local D1 database, run the CI checks and produce assets with `bun run build`.
 - **Deploy command:** `bunx wrangler deploy`
@@ -266,32 +265,38 @@ Identity database backups are sensitive and must never be stored in public repos
 ## Recover signing keys
 
 - `BETTER_AUTH_SECRET` encrypts private signing keys stored in the `jwks` table.
-- Restoring `auth-db` without the matching `BETTER_AUTH_SECRET` renders existing `jwks` private keys unreadable.
+- Restoring the database without the matching `BETTER_AUTH_SECRET` renders existing `jwks` private keys unreadable.
 - Preserve the existing keys. Coordinate any emergency rotation with every relying application to avoid unexpected token failures.
 
 ---
 
 # Privacy and data handling (https://auth.amansanoj.com/docs/privacy)
 
-Stored data, external network requests, retention, and deletion.
+How Auth uses your account information and what you can export or delete.
 
-Auth minimizes data collection and never uses third-party analytics or social login trackers.
+Auth verifies your identity and shares information with applications you authorize. Each application manages its own data.
 
-## Stored data
+## Account information
 
-- Profile name, email address, verification state, and role.
-- Password hash (`scrypt`), WebAuthn public keys, encrypted TOTP secrets, and recovery code records.
-- Active session metadata (IP address, user-agent, expiry), OAuth consents, and security activity logs.
+Auth stores your name, email address, verification status and account role. Depending on how you sign in, it also stores a password hash, passkey public keys, an encrypted authenticator secret and recovery code records. Your passkey private key stays with your device or passkey provider.
 
-## External requests
+## Sessions and activity
 
-- **Google Fonts:** Browser loads `Instrument Sans`, `Geist`, and `Geist Mono` from `fonts.googleapis.com` / `fonts.gstatic.com`.
-- **Breach screening:** Password registration/change sends only the first 5 hex characters of the SHA-1 hash to `api.pwnedpasswords.com` (never the password or full hash).
-- **Transactional email:** Verification and password reset links are sent via Cloudflare Email Sending (`EMAIL` binding) from `auth@mail.amansanoj.com`.
+A cookie on auth.amansanoj.com identifies your session. Auth records session expiry, IP addresses and browser information to help you review sign-ins and investigate unexpected activity. Signing out ends access through that session. Security activity can remain visible after a session ends.
+
+## Connected applications
+
+Auth records the permissions you grant. An application may receive your account identifier, name or email address based on those permissions. Disconnecting an application stops future access through that grant. An access token already issued can remain valid until it expires.
+
+## Service providers
+
+Cloudflare runs Auth, stores account records and delivers verification and recovery emails. For password breach checks, Auth sends the first five characters of a password hash to Have I Been Pwned. Your browser requests fonts from Google Fonts, which receives your IP address and browser request headers.
 
 ## Export and deletion
 
-You can export your identity data as JSON or delete your account from `/profile`. Deleting an Auth account does not automatically delete data stored independently by relying applications.
+Your JSON export includes your profile, passkey details, connected applications and up to 100 recent security events. Keep the download private.
+
+Deleting your account removes your Auth identity and linked sign-in methods. Copies may remain in database backups until they expire. Data held by other applications stays with those applications. Contact each application separately to request deletion. The last administrator must arrange another administrator before deleting their account.
 
 ---
 

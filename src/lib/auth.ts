@@ -129,8 +129,8 @@ export function createAuth(
       sendOnSignUp: true,
       expiresIn: EMAIL_LINK_TTL_SECONDS,
       autoSignInAfterVerification: false,
-      sendVerificationEmail: async ({ user, url }) => {
-        await sendTransactionalEmail(env, emailMessage.verify(user.email, url));
+      sendVerificationEmail: async ({ user, url }, source) => {
+        await sendTransactionalEmail(env, emailMessage.verify(user.email, url, source ?? request));
       },
       afterEmailVerification: async (user) => {
         await logSecurityEvent(db, {

@@ -24,6 +24,7 @@ export function SignInPage() {
   const [ownerVerificationPending, setOwnerVerificationPending] = useState(false);
 
   const { finish, confirming, sessionError } = useSignInContinuation();
+  const supportsPasskeys = Boolean(window.PublicKeyCredential && navigator.credentials?.get);
   const submitting = useRef(false);
   const busy = loading || passkeyLoading || confirming;
   const message = error ?? sessionError;
@@ -110,12 +111,12 @@ export function SignInPage() {
     try {
       const res = await authClient.signIn.passkey();
       if (res?.error) {
-        setError(res.error.message ?? "Passkey authentication failed.");
+        setError("Passkey sign-in didn’t finish. Try another passkey or use your password.");
         return;
       }
       await finish("passkey");
     } catch {
-      setError("Passkey authentication was cancelled or failed.");
+      setError("We couldn’t start passkey sign-in. Try again or use your password.");
     } finally {
       submitting.current = false;
       setPasskeyLoading(false);
@@ -140,7 +141,15 @@ export function SignInPage() {
       );
       if (res.error) {
         setNeedsVerification(res.error.code === "EMAIL_NOT_VERIFIED");
-        setError(res.error.message ?? "Invalid email or password.");
+        setError(
+          res.error.code === "EMAIL_NOT_VERIFIED"
+            ? "Verify your email before signing in."
+            : res.error.status === 429
+              ? "Too many attempts. Wait a few minutes before trying again."
+              : res.error.status >= 500
+                ? "Sign-in is unavailable. Please try again later."
+                : "Check your email and password and try again.",
+        );
         return;
       }
       const data = res.data as { twoFactorRedirect?: boolean } | null;
@@ -168,7 +177,7 @@ export function SignInPage() {
               {needsVerification && (
                 <>
                   {" "}
-                  <Link to="/verify-email" className="font-medium underline">
+                  <Link to="/verify-email" className="form-link">
                     Resend verification email
                   </Link>
                 </>
@@ -177,18 +186,27 @@ export function SignInPage() {
           </div>
         )}
 
-        <Button
-          type="button"
-          variant="primary"
-          className="w-full"
-          onClick={handlePasskeySignIn}
-          disabled={busy}
-        >
-          <Fingerprint size={18} aria-hidden="true" />
-          <span>{passkeyLoading ? "Waiting for passkey…" : "Sign in with passkey"}</span>
-        </Button>
+        {supportsPasskeys && (
+          <>
+            <Button
+              type="button"
+              variant="primary"
+              className="w-full"
+              onClick={handlePasskeySignIn}
+              disabled={busy}
+            >
+              <Fingerprint size={18} aria-hidden="true" />
+              <span>{passkeyLoading ? "Waiting for passkey…" : "Sign in with passkey"}</span>
+            </Button>
 
-        <div className="border-t border-[var(--border)] pt-5">
+            <p className="flex items-center gap-3 text-sm text-[var(--muted-foreground)]">
+              <span className="h-px flex-1 bg-[var(--border)]" />
+              or use your email
+              <span className="h-px flex-1 bg-[var(--border)]" />
+            </p>
+          </>
+        )}
+        <div>
           <form onSubmit={handlePasswordSignIn} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="signin-email">Email</Label>
@@ -197,7 +215,7 @@ export function SignInPage() {
                 onFocus={onEmailFocus}
                 type="email"
                 name="email"
-                autoComplete="username webauthn"
+                autoComplete={supportsPasskeys ? "username webauthn" : "username"}
                 required
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? "signin-error" : undefined}
@@ -210,10 +228,7 @@ export function SignInPage() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label htmlFor="signin-password">Password</Label>
-                <Link
-                  to="/forgot-password"
-                  className="text-xs font-medium text-[var(--primary)] hover:underline"
-                >
+                <Link to="/forgot-password" className="form-link">
                   Forgot password?
                 </Link>
               </div>
@@ -229,7 +244,12 @@ export function SignInPage() {
               />
             </div>
 
-            <Button type="submit" variant="outline" className="w-full" disabled={busy}>
+            <Button
+              type="submit"
+              variant={supportsPasskeys ? "outline" : "primary"}
+              className="w-full"
+              disabled={busy}
+            >
               <SignIn size={16} aria-hidden="true" />
               <span>{loading ? "Signing in…" : "Sign in with password"}</span>
             </Button>
@@ -238,10 +258,10 @@ export function SignInPage() {
 
         {confirming && <output className="text-sm">Confirming your session…</output>}
         {(policy === "public" || ownerBootstrapAvailable || ownerVerificationPending) && (
-          <div className="border-t border-[var(--border)] pt-4 text-center text-sm">
+          <div className="text-center text-sm">
             <Link
               to={ownerVerificationPending ? "/verify-email" : "/register"}
-              className="font-medium text-[var(--primary)] hover:underline"
+              className="form-link"
             >
               {ownerVerificationPending ? "Resend verification email" : "Create account"}
             </Link>

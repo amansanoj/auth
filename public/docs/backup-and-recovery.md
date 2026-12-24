@@ -12,5 +12,5 @@ Identity database backups are sensitive and must never be stored in public repos
 ## Recover signing keys
 
 - `BETTER_AUTH_SECRET` encrypts private signing keys stored in the `jwks` table.
-- Restoring `auth-db` without the matching `BETTER_AUTH_SECRET` renders existing `jwks` private keys unreadable.
+- Restoring the database without the matching `BETTER_AUTH_SECRET` renders existing `jwks` private keys unreadable.
 - Preserve the existing keys. Coordinate any emergency rotation with every relying application to avoid unexpected token failures.

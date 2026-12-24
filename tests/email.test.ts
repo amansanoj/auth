@@ -47,6 +47,41 @@ describe("Transactional delivery", () => {
     }
   });
 
+  it("distinguishes signup, resend and new-address verification without reading a token", () => {
+    const request = (path: string, method = "POST") =>
+      new Request(`${origin}/api/auth/${path}`, { method });
+    const signup = emailMessage.verify(recipient, verify, request("sign-up/email"));
+    const resend = emailMessage.verify(recipient, verify, request("send-verification-email"));
+    const newAddress = emailMessage.verify(recipient, verify, request("verify-email", "GET"));
+    expect(new Set([signup.subject, resend.subject, newAddress.subject]).size).toBe(3);
+    expect(signup.body).toContain("create an Auth account");
+    expect(resend.body).toContain("another verification email");
+    expect(newAddress.body).toContain("complete the change");
+    expect(emailMessage.verify(recipient, verify, request("change-email"))).toEqual(newAddress);
+    for (const source of [
+      request("verify-email"),
+      request("unknown?callbackURL=/api/auth/sign-up/email"),
+    ]) {
+      expect(emailMessage.verify(recipient, verify, source)).toEqual(
+        emailMessage.verify(recipient, verify),
+      );
+    }
+  });
+
+  it("preserves both destinations and keeps action parameters out of the visible HTML", () => {
+    const target = `${verify}&example=${"preview".repeat(128)}%2B%26%3D`;
+    const message = emailMessage.verify(recipient, target);
+    const { html, text } = renderTransactionalEmail(message);
+    const urls = Array.from(html.matchAll(/href="([^"]+)"/g), (match) =>
+      match[1].replaceAll("&amp;", "&"),
+    );
+    expect(urls).toEqual([target, target]);
+    expect(text).toContain(target);
+    expect(html.replaceAll(/href="[^"]+"/g, "")).not.toContain("token=");
+    expect(html).toContain(message.fallbackLabel);
+    expect(html).toContain(message.category);
+  });
+
   it("escapes interpolated HTML and keeps a copyable plain URL", () => {
     const address = `${"A".repeat(140)}<tag attr="'&">@example.test`;
     const { html, text } = renderTransactionalEmail(

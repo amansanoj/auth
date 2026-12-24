@@ -205,8 +205,9 @@ try {
     });
 
     await page.goto(`${BASE_URL}/security`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Add passkey" }).click();
     await page.fill("#passkey-name", "Virtual E2E Key");
-    await page.click('button:has-text("Add passkey")');
+    await page.click('button:has-text("Create passkey")');
     await page.waitForSelector('text="Virtual E2E Key"', { timeout: 10000 });
 
     // Sign out and sign in using the virtual passkey
@@ -231,6 +232,14 @@ try {
     await page.goto(`${BASE_URL}/admin`);
     await page.getByText("Parts MCP", { exact: true }).waitFor();
     await page.getByText("Parts E2E App", { exact: true }).waitFor();
+    await page.setViewportSize({ width: 375, height: 812 });
+    const menu = page.getByRole("button", { name: "Account menu" });
+    await menu.press("Enter");
+    await page.getByRole("dialog").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.ok(await menu.evaluate((button) => button === document.activeElement));
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE_URL}/applications`);
     await page.getByText("Parts E2E App", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Revoke", exact: true }).click();

@@ -6,12 +6,12 @@
     "slug": "overview",
     "title": "Overview",
     "description": "One account for Aman Sanoj applications.",
-    "body": "Auth (`https://auth.amansanoj.com`) is the centralized, independent identity and authorization platform for the Aman Sanoj product ecosystem.\n\n## Find your starting point\n\n- [Sign in](/sign-in) to manage your profile, passkeys and sessions.\n- [Secure your account](/docs/authentication-methods) with a passkey or authenticator.\n- [Run Auth locally](/docs/getting-started) to develop and test changes.\n- [Integrate an application](/docs/application-integration) using OAuth and OpenID Connect.\n\n## How sign-in works\n\nAuth verifies your credentials directly. Applications redirect you here to sign in and approve access. You never need to enter your Auth password in a relying application.\n\n- **Strict isolation:** Host-only session cookies on `auth.amansanoj.com` are never shared across `*.amansanoj.com` subdomains.\n- **Protocols:** OAuth 2.1 (Authorization Code + mandatory PKCE `S256`), OpenID Connect Core 1.0, RFC 8707 resource indicators, RFC 9068 JWT access tokens, and WebAuthn passkeys.",
+    "body": "Use Auth to sign in, manage your account and choose which applications can access your information.\n\n## Get started\n\n- [Sign in](/sign-in) to manage your profile, passkeys and sessions.\n- [Secure your account](/docs/authentication-methods) with a passkey or authenticator.\n- [Run Auth locally](/docs/getting-started) to develop and test changes.\n- [Integrate an application](/docs/application-integration) using OAuth and OpenID Connect.\n\n## How sign-in works\n\nAuth verifies your credentials directly. Applications redirect you here to sign in and approve access. You never need to enter your Auth password in a relying application.\n\n- **Session isolation.** Auth keeps its cookie on `auth.amansanoj.com`. Each application manages its own session.\n- **Application access.** Applications use [OAuth and OpenID Connect](/docs/oauth-oidc) to request permissions. Review and revoke access in [Applications](/applications).",
     "headings": [
       {
         "level": 2,
-        "text": "Find your starting point",
-        "id": "find-your-starting-point"
+        "text": "Get started",
+        "id": "get-started"
       },
       {
         "level": 2,
@@ -52,7 +52,7 @@
     "slug": "authentication-methods",
     "title": "Authentication methods",
     "description": "Passkeys, email and password, TOTP MFA, and recovery codes.",
-    "body": "Auth supports phishing-resistant passkeys and credential-based authentication with TOTP MFA.\n\n## Passkeys and security keys\n\nOpen [Security](/security), name the device and choose **Add passkey**. Complete the prompt on your device. Keep another way to sign in before removing an old passkey.\n\n- Scoped strictly to `rpID: \"auth.amansanoj.com\"` in production.\n- Supports conditional mediation (browser autofill), multiple passkeys per account, labeling, and removal with last-method protection.\n\n## Email and password\n\n- Passphrases between 12 and 128 characters (no arbitrary character-class rules).\n- Privacy-preserving HaveIBeenPwned k-anonymity check (5-char SHA-1 prefix; ignores `:0` padded entries).\n- Email verification required before sign-in in production.\n\n## Two-factor authentication and recovery codes\n\nScan the QR code in your authenticator app or enter the setup key manually. Confirm with a current code and save your recovery codes offline. Treat each code like a password.\n\nEach recovery code works once. A password reset revokes active sessions and leaves two-factor authentication enabled.",
+    "body": "Use a passkey or sign in with your email address and password. Open [Profile](/profile) to update your name or email. Manage sign-in methods in [Security](/security).\n\n## Passkeys and security keys\n\nName the device and choose **Add passkey**. Complete the prompt on your device. Keep another way to sign in before removing an old passkey.\n\nProduction passkeys are registered for `auth.amansanoj.com`. You can register multiple passkeys, rename them and remove unused keys.\n\n## Email and password\n\n- Passphrases between 12 and 128 characters (no arbitrary character-class rules).\n- Auth checks new passwords against known breaches using a short hash prefix.\n- Email verification required before sign-in in production.\n\n## Two-factor authentication and recovery codes\n\nScan the QR code in your authenticator app or enter the setup key manually. Confirm with a current code and save your recovery codes offline. Treat each code like a password.\n\nEach recovery code works once. A password reset revokes active sessions and leaves two-factor authentication enabled.",
     "headings": [
       {
         "level": 2,
@@ -138,7 +138,7 @@
     "slug": "mcp-authorization",
     "title": "MCP authorization",
     "description": "Resource-bound tokens, RFC 9728 metadata, and client compatibility.",
-    "body": "Use Auth as the authorization server for a remote Model Context Protocol (MCP) server. The example resource is `https://parts.amansanoj.com/mcp`.\n\n## Resource boundaries\n\n- **Auth** authenticates the user, presents consent, and issues resource-bound RFC 9068 JWT access tokens (`aud = resource`).\n- **Parts (resource server)** serves RFC 9728 `/.well-known/oauth-protected-resource`, validates JWT signatures against Auth's JWKS, verifies `iss`, `aud`, `exp`, and `scope`, and enforces resource ownership.\n\n## Client registration\n\n| Client type | Status | Notes |\n| --- | --- | --- |\n| Pre-registered confidential client | Configured | `client_secret_basic` + PKCE `S256` |\n| Pre-registered public client | Supported | `token_endpoint_auth_method: \"none\"` + PKCE `S256` |\n| Dynamic client registration (DCR) | Disabled | Disabled (`allowDynamicClientRegistration: false`) to prevent unauthenticated client spam |\n| Client ID metadata documents (CIMD) | Not enabled | Register each client in advance |",
+    "body": "Use Auth as the authorization server for a remote Model Context Protocol (MCP) server. The example resource is `https://parts.amansanoj.com/mcp`.\n\n## Resource boundaries\n\n- **Auth** authenticates the user, presents consent, and issues resource-bound RFC 9068 JWT access tokens (`aud = resource`).\n- **The resource server** must serve RFC 9728 `/.well-known/oauth-protected-resource`, validate JWT signatures against Auth's JWKS, verify `iss`, `aud`, `exp`, and `scope`, and enforce resource ownership.\n\n## Client registration\n\n| Client type | Status | Notes |\n| --- | --- | --- |\n| Pre-registered confidential client | Supported | `client_secret_basic` + PKCE `S256` |\n| Pre-registered public client | Supported | `token_endpoint_auth_method: \"none\"` + PKCE `S256` |\n| Dynamic client registration (DCR) | Disabled | Disabled (`allowDynamicClientRegistration: false`) to prevent unauthenticated client spam |\n| Client ID metadata documents (CIMD) | Not enabled | Register each client in advance |",
     "headings": [
       {
         "level": 2,
@@ -199,7 +199,7 @@
     "slug": "deployment",
     "title": "Deployment",
     "description": "Cloudflare Workers, D1 migrations, secrets, and Git integration.",
-    "body": "Auth deploys via Cloudflare's native Git integration on `main`.\n\n## Infrastructure\n\n- **Worker:** `auth` (`auth.amansanoj.com`)\n- **Database:** Cloudflare D1 (`auth-db`)\n- **Transactional email:** Cloudflare Email Sending (`EMAIL` binding) using structured sender `Auth <auth@mail.amansanoj.com>` (`EMAIL_FROM_ADDRESS` and `EMAIL_FROM_NAME` in `wrangler.jsonc`)\n- **Build:** Install with `bun install --frozen-lockfile`, migrate an isolated local D1 database, run the CI checks and produce assets with `bun run build`.\n- **Deploy command:** `bunx wrangler deploy`\n\n## Required secrets\n\n- `BETTER_AUTH_SECRET` — Protects session signatures and encrypted signing keys.\n- `OWNER_BOOTSTRAP_EMAIL` — Used only during initial owner bootstrap before an admin exists.",
+    "body": "Auth deploys via Cloudflare's native Git integration on `main`.\n\n## Infrastructure\n\n- **Public origin:** `https://auth.amansanoj.com`\n- **Database:** Cloudflare D1\n- **Transactional email:** Cloudflare Email Sending (`EMAIL` binding) using structured sender `Auth <auth@mail.amansanoj.com>` (`EMAIL_FROM_ADDRESS` and `EMAIL_FROM_NAME` in `wrangler.jsonc`)\n- **Build:** Install with `bun install --frozen-lockfile`, migrate an isolated local D1 database, run the CI checks and produce assets with `bun run build`.\n- **Deploy command:** `bunx wrangler deploy`\n\n## Required secrets\n\n- `BETTER_AUTH_SECRET` — Protects session signatures and encrypted signing keys.\n- `OWNER_BOOTSTRAP_EMAIL` — Used only during initial owner bootstrap before an admin exists.",
     "headings": [
       {
         "level": 2,
@@ -219,7 +219,7 @@
     "slug": "backup-and-recovery",
     "title": "Backup and recovery",
     "description": "D1 snapshots, JWKS key implications, and secret rotation.",
-    "body": "Identity database backups are sensitive and must never be stored in public repositories.\n\n## D1 backups\n\n- Check the retention window for the current D1 plan before relying on Time Travel.\n- A Wrangler SQL export contains plaintext sensitive data. Export only to restricted storage, encrypt it before transfer and verify restoration in isolation.\n\n## Recover signing keys\n\n- `BETTER_AUTH_SECRET` encrypts private signing keys stored in the `jwks` table.\n- Restoring `auth-db` without the matching `BETTER_AUTH_SECRET` renders existing `jwks` private keys unreadable.\n- Preserve the existing keys. Coordinate any emergency rotation with every relying application to avoid unexpected token failures.",
+    "body": "Identity database backups are sensitive and must never be stored in public repositories.\n\n## D1 backups\n\n- Check the retention window for the current D1 plan before relying on Time Travel.\n- A Wrangler SQL export contains plaintext sensitive data. Export only to restricted storage, encrypt it before transfer and verify restoration in isolation.\n\n## Recover signing keys\n\n- `BETTER_AUTH_SECRET` encrypts private signing keys stored in the `jwks` table.\n- Restoring the database without the matching `BETTER_AUTH_SECRET` renders existing `jwks` private keys unreadable.\n- Preserve the existing keys. Coordinate any emergency rotation with every relying application to avoid unexpected token failures.",
     "headings": [
       {
         "level": 2,
@@ -238,18 +238,28 @@
     "url": "/docs/privacy",
     "slug": "privacy",
     "title": "Privacy and data handling",
-    "description": "Stored data, external network requests, retention, and deletion.",
-    "body": "Auth minimizes data collection and never uses third-party analytics or social login trackers.\n\n## Stored data\n\n- Profile name, email address, verification state, and role.\n- Password hash (`scrypt`), WebAuthn public keys, encrypted TOTP secrets, and recovery code records.\n- Active session metadata (IP address, user-agent, expiry), OAuth consents, and security activity logs.\n\n## External requests\n\n- **Google Fonts:** Browser loads `Instrument Sans`, `Geist`, and `Geist Mono` from `fonts.googleapis.com` / `fonts.gstatic.com`.\n- **Breach screening:** Password registration/change sends only the first 5 hex characters of the SHA-1 hash to `api.pwnedpasswords.com` (never the password or full hash).\n- **Transactional email:** Verification and password reset links are sent via Cloudflare Email Sending (`EMAIL` binding) from `auth@mail.amansanoj.com`.\n\n## Export and deletion\n\nYou can export your identity data as JSON or delete your account from `/profile`. Deleting an Auth account does not automatically delete data stored independently by relying applications.",
+    "description": "How Auth uses your account information and what you can export or delete.",
+    "body": "Auth verifies your identity and shares information with applications you authorize. Each application manages its own data.\n\n## Account information\n\nAuth stores your name, email address, verification status and account role. Depending on how you sign in, it also stores a password hash, passkey public keys, an encrypted authenticator secret and recovery code records. Your passkey private key stays with your device or passkey provider.\n\n## Sessions and activity\n\nA cookie on auth.amansanoj.com identifies your session. Auth records session expiry, IP addresses and browser information to help you review sign-ins and investigate unexpected activity. Signing out ends access through that session. Security activity can remain visible after a session ends.\n\n## Connected applications\n\nAuth records the permissions you grant. An application may receive your account identifier, name or email address based on those permissions. Disconnecting an application stops future access through that grant. An access token already issued can remain valid until it expires.\n\n## Service providers\n\nCloudflare runs Auth, stores account records and delivers verification and recovery emails. For password breach checks, Auth sends the first five characters of a password hash to Have I Been Pwned. Your browser requests fonts from Google Fonts, which receives your IP address and browser request headers.\n\n## Export and deletion\n\nYour JSON export includes your profile, passkey details, connected applications and up to 100 recent security events. Keep the download private.\n\nDeleting your account removes your Auth identity and linked sign-in methods. Copies may remain in database backups until they expire. Data held by other applications stays with those applications. Contact each application separately to request deletion. The last administrator must arrange another administrator before deleting their account.",
     "headings": [
       {
         "level": 2,
-        "text": "Stored data",
-        "id": "stored-data"
+        "text": "Account information",
+        "id": "account-information"
       },
       {
         "level": 2,
-        "text": "External requests",
-        "id": "external-requests"
+        "text": "Sessions and activity",
+        "id": "sessions-and-activity"
+      },
+      {
+        "level": 2,
+        "text": "Connected applications",
+        "id": "connected-applications"
+      },
+      {
+        "level": 2,
+        "text": "Service providers",
+        "id": "service-providers"
       },
       {
         "level": 2,

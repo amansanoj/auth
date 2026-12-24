@@ -24,9 +24,11 @@ try {
   const base = "https://auth.amansanoj.com/api/auth";
   const recipient = "reader@example.test";
   const verify = `${base}/verify-email?token=preview-${"sample".repeat(36)}&callbackURL=%2Fverify-email`;
+  const source = (path: string) => new Request(`${base}/${path}`, { method: "POST" });
   const messages = {
-    verify: emailMessage.verify(recipient, verify),
-    resend: emailMessage.verify(recipient, verify),
+    verify: emailMessage.verify(recipient, verify, source("sign-up/email")),
+    resend: emailMessage.verify(recipient, verify, source("send-verification-email")),
+    newAddress: emailMessage.verify("new.address@example.test", verify, new Request(verify)),
     reset: emailMessage.reset(
       recipient,
       `${base}/reset-password/preview-only?callbackURL=%2Freset-password`,
@@ -49,19 +51,37 @@ try {
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme });
         await page.setContent(html);
-        const valid = await page.evaluate(() => {
+        const valid = await page.evaluate((url) => {
+          const links = Array.from(document.links);
+          if (links.length !== 2 || links.some((link) => link.getAttribute("href") !== url))
+            return false;
+          if (document.body.innerText.includes("preview-")) return false;
           const logo = Array.from(document.images).filter((img) => img.offsetWidth);
           return (
             document.documentElement.scrollWidth <= innerWidth &&
             logo.length === 1 &&
             logo[0].naturalWidth > 0
           );
-        });
+        }, message.actionUrl);
         if (!valid) throw new Error(`Check ${name} at ${width}px in ${colorScheme} mode`);
         await page.screenshot({ fullPage: true, path: `${file}-${width}-${colorScheme}.png` });
       }
     }
     await page.setViewportSize({ width: 320, height: 660 });
+    // Exercise an inbox that discards the style block and blocks external images.
+    await page.setContent(
+      html.replace(/<style>[\s\S]*?<\/style>/, "").replaceAll(/<img [^>]*>/g, ""),
+    );
+    if (
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth > innerWidth ||
+          document.links.length !== 2 ||
+          !document.body.innerText.includes("Auth"),
+      )
+    )
+      throw new Error(`Inline fallback failed in ${name}`);
+    await page.screenshot({ fullPage: true, path: `${file}-320-inline.png` });
     await page.addStyleTag({
       content: "img {display:none!important} h1,p,a,td {font-size: 24px!important}",
     });

@@ -7,8 +7,8 @@ Auth deploys via Cloudflare's native Git integration on `main`.
 
 ## Infrastructure
 
-- **Worker:** `auth` (`auth.amansanoj.com`)
-- **Database:** Cloudflare D1 (`auth-db`)
+- **Public origin:** `https://auth.amansanoj.com`
+- **Database:** Cloudflare D1
 - **Transactional email:** Cloudflare Email Sending (`EMAIL` binding) using structured sender `Auth <auth@mail.amansanoj.com>` (`EMAIL_FROM_ADDRESS` and `EMAIL_FROM_NAME` in `wrangler.jsonc`)
 - **Build:** Install with `bun install --frozen-lockfile`, migrate an isolated local D1 database, run the CI checks and produce assets with `bun run build`.
 - **Deploy command:** `bunx wrangler deploy`

@@ -1,6 +1,7 @@
-import { AppWindow, Trash } from "@phosphor-icons/react";
-import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, ConfirmButton } from "../../components/ui";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Empty, PageHeader, Timestamp, useAccount } from "../../components/Account";
+import { Alert, ConfirmButton } from "../../components/ui";
 import { SCOPE_LABELS } from "../../lib/permissions";
 
 interface GrantItem {
@@ -9,112 +10,98 @@ interface GrantItem {
   clientName: string | null;
   clientUri: string | null;
   scopes: string[];
-  resources: string[] | null;
+  resources: string[];
   createdAt: string | null;
 }
-
 export function ApplicationsPage() {
-  const [grants, setGrants] = useState<GrantItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadGrants = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/account/grants");
-      if (!res.ok) throw new Error();
-      const data = (await res.json()) as { grants: GrantItem[] };
-      setGrants(data.grants);
-    } catch {
-      setError("Unable to load connected applications.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadGrants();
-  }, [loadGrants]);
-
-  const revokeGrant = async (clientId: string) => {
-    const response = await fetch(`/api/account/grants/${encodeURIComponent(clientId)}`, {
+  const { data, pending, reload } = useAccount<{ grants: GrantItem[] }>("/api/account/grants");
+  const [notice, setNotice] = useState("");
+  async function revoke(id: string) {
+    const response = await fetch(`/api/account/grants/${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
     if (!response.ok) throw new Error();
-    await loadGrants();
-  };
-
+    setNotice("Access revoked. Existing access tokens can still work until they expire.");
+    reload();
+  }
   return (
     <div className="space-y-6">
-      <div className="border-b border-[var(--border)] pb-4">
-        <h1 className="text-3xl font-bold text-[var(--text)]">Applications</h1>
-        <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-          Review which applications can access your account.
-        </p>
-      </div>
-
-      {error && <Alert variant="destructive">{error}</Alert>}
-      {loading ? (
-        <p className="text-sm text-[var(--muted-foreground)]">Loading applications…</p>
-      ) : error ? null : grants.length === 0 ? (
-        <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-6 text-sm text-[var(--muted-foreground)]">
-          No connected applications authorized yet.
-        </div>
-      ) : (
-        <ul className="divide-y divide-[var(--border)]">
-          {grants.map((g) => (
-            <li key={g.id} className="flex flex-wrap items-start justify-between gap-4 p-4">
-              <div className="flex items-start gap-3">
-                <AppWindow
-                  size={20}
-                  className="mt-0.5 shrink-0 text-[var(--primary)]"
-                  aria-hidden="true"
-                />
-                <div>
-                  <p className="text-sm font-semibold text-[var(--text)]">
-                    {g.clientName ?? g.clientId}
-                  </p>
-                  {g.createdAt && (
-                    <p className="text-sm text-[var(--muted-foreground)]">
-                      Authorized {new Date(g.createdAt).toLocaleDateString()}
-                    </p>
-                  )}
-                  {g.resources?.map((resource) => (
-                    <p key={resource} className="font-mono text-xs">
-                      {resource}
-                    </p>
-                  ))}
-                  {g.clientUri && (
-                    <p className="mt-0.5 font-mono text-xs text-[var(--muted-foreground)]">
-                      {g.clientUri}
-                    </p>
-                  )}
-                  <ul className="mt-3 space-y-2 text-sm">
-                    {g.scopes.map((scope) => (
-                      <li key={scope}>
-                        {SCOPE_LABELS[scope]?.description ?? "Application permission"}{" "}
-                        <code className="text-xs text-[var(--muted-foreground)]">{scope}</code>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-              <ConfirmButton
-                type="button"
-                variant="outline"
-                size="sm"
-                action="Revoke access"
-                description={`Disconnect ${g.clientName ?? g.clientId}? Existing access tokens may still work until they expire.`}
-                onConfirm={() => revokeGrant(g.clientId)}
-              >
-                <Trash size={14} aria-hidden="true" />
-                <span>Revoke</span>
-              </ConfirmButton>
-            </li>
-          ))}
-        </ul>
-      )}
+      <PageHeader
+        title="Applications"
+        description="Manage the permissions you’ve granted through Auth."
+      />
+      {pending ??
+        (data && (
+          <>
+            {notice && <Alert variant="success">{notice}</Alert>}
+            <div>
+              <p className="index-label">Connected applications · {data.grants.length}</p>
+              {data.grants.length === 0 ? (
+                <Empty title="No applications connected">
+                  When you approve an application, you can review its permissions or revoke access
+                  here. <Link to="/docs/sessions-and-tokens">How application access works</Link>
+                </Empty>
+              ) : (
+                data.grants.map((g) => (
+                  <section key={g.id} className="mt-5 space-y-4">
+                    <div className="row-head">
+                      <div>
+                        <h2>{g.clientName || g.clientId}</h2>
+                        {g.createdAt && (
+                          <p className="meta">
+                            Authorized <Timestamp value={g.createdAt} short />
+                          </p>
+                        )}
+                      </div>
+                      <ConfirmButton
+                        variant="outline"
+                        type="button"
+                        size="sm"
+                        action="Revoke access"
+                        description={`Disconnect ${g.clientName || g.clientId}? Previously issued access tokens can work until they expire. This won’t sign you out of the application or erase data it already holds.`}
+                        onConfirm={() => revoke(g.clientId)}
+                      >
+                        Revoke
+                      </ConfirmButton>
+                    </div>
+                    <ul className="space-y-2 text-sm">
+                      {g.scopes.map((scope) => (
+                        <li key={scope} className="flex flex-wrap gap-2 justify-between">
+                          <span>
+                            {SCOPE_LABELS[scope]?.description ?? "Application permission"}
+                          </span>
+                          <code className="meta">{scope}</code>
+                        </li>
+                      ))}
+                    </ul>
+                    {!g.scopes.length && <p className="meta">No permissions listed.</p>}
+                    <details>
+                      <summary>Application details</summary>
+                      <dl className="detail-grid">
+                        <dt>Client ID</dt>
+                        <dd>
+                          <code>{g.clientId}</code>
+                        </dd>
+                        {g.clientUri && (
+                          <>
+                            <dt>Website</dt>
+                            <dd>{g.clientUri}</dd>
+                          </>
+                        )}
+                        {g.resources.map((uri) => (
+                          <div className="contents" key={uri}>
+                            <dt>Resource</dt>
+                            <dd>{uri}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </details>
+                  </section>
+                ))
+              )}
+            </div>
+          </>
+        ))}
     </div>
   );
 }

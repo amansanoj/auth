@@ -91,10 +91,10 @@ export function RegisterPage() {
             ? "We couldn’t check registration. Please try again later."
             : policy === "invite_only"
               ? "Open the link in your invitation to create an account."
-              : "New accounts are currently closed."
+              : "Registration is closed. If you already have an account, you can still sign in."
         }
       >
-        <Link to="/sign-in" className="underline">
+        <Link to="/sign-in" className="action-link">
           Back to sign in
         </Link>
       </AuthShell>
@@ -102,19 +102,14 @@ export function RegisterPage() {
   }
   if (submitted) {
     return (
-      <AuthShell
-        title="Verify your email"
-        subtitle="A verification link has been sent to your email address."
-      >
+      <AuthShell title="Verify your email" subtitle="Confirm your email before signing in.">
         <div className="space-y-4">
-          <Alert variant="success">
-            Check your inbox for a verification link before signing in.
-          </Alert>
-          <Link
-            to="/sign-in"
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius)] border border-[var(--border)] text-sm font-medium text-[var(--text)] hover:bg-[var(--muted)]"
-          >
+          <Alert variant="success">Check your inbox and spam folder for a verification link.</Alert>
+          <Link to="/sign-in" className="action-link">
             Return to sign in
+          </Link>
+          <Link to="/verify-email" className="form-link block text-center">
+            Resend verification email
           </Link>
         </div>
       </AuthShell>
@@ -182,13 +177,13 @@ export function RegisterPage() {
 
           <Button type="submit" variant="primary" className="w-full" disabled={loading}>
             <UserPlus size={16} aria-hidden="true" />
-            <span>{loading ? "Creating account..." : "Create account"}</span>
+            <span>{loading ? "Creating account…" : "Create account"}</span>
           </Button>
         </form>
 
-        <div className="border-t border-[var(--border)] pt-4 text-center text-xs text-[var(--muted-foreground)]">
+        <div className="text-center text-sm text-[var(--muted-foreground)]">
           Already have an account?{" "}
-          <Link to="/sign-in" className="font-medium text-[var(--primary)] hover:underline">
+          <Link to="/sign-in" className="form-link">
             Sign in
           </Link>
         </div>

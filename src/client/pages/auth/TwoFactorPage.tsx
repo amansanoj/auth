@@ -26,7 +26,11 @@ export function TwoFactorPage() {
           : await authClient.twoFactor.verifyBackupCode({ code: cleaned }, { disableSignal: true });
 
       if (res.error) {
-        setError(res.error.message ?? "Invalid verification code.");
+        setError(
+          res.error.status === 429
+            ? "Too many attempts. Wait before trying again."
+            : "We couldn’t verify this code. Check the code or restart sign-in if your challenge expired.",
+        );
         return;
       }
       await finish("mfa");
@@ -63,7 +67,10 @@ export function TwoFactorPage() {
               required
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder={mode === "totp" ? "000000" : "xxxx-xxxx"}
+              spellCheck={false}
+              autoCapitalize="none"
+              autoCorrect="off"
+              disabled={loading || confirming}
               className="font-mono tracking-wider"
             />
           </div>
@@ -79,7 +86,7 @@ export function TwoFactorPage() {
           </Button>
         </form>
 
-        <div className="border-t border-[var(--border)] pt-4 text-center">
+        <div className="text-center">
           <button
             type="button"
             disabled={loading || confirming}
@@ -88,11 +95,11 @@ export function TwoFactorPage() {
               setCode("");
               setError(null);
             }}
-            className="text-xs font-medium text-[var(--primary)] hover:underline"
+            className="form-link"
           >
             {mode === "totp" ? "Use a recovery code instead" : "Use authenticator app instead"}
           </button>
-          <Link to="/sign-in" replace className="block mt-3 text-sm hover:underline">
+          <Link to="/sign-in" replace className="form-link block mt-3">
             Back to sign in
           </Link>
         </div>

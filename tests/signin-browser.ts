@@ -68,6 +68,35 @@ export async function checkPasswordSignIn(browser: Browser, origin: string) {
     await page.getByRole("button", { name: "Try again" }).click();
     await page.locator("#signin-email").waitFor();
     assert.equal(await account(page).count(), 0);
+    await page.goto(`${origin}/consent`);
+    await page.getByRole("heading", { name: "Request unavailable" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Approve" }).count(), 0);
+    await page.goto(`${origin}/error?error=access_denied`);
+    await page.getByRole("heading", { name: "Access declined" }).waitFor();
+    await page.getByRole("link", { name: "Back to sign in" }).click();
+    await page.locator("#signin-password").waitFor();
+
+    // Simulate a dismissed WebAuthn prompt without touching a physical authenticator.
+    const passkey = page.getByRole("button", { name: "Sign in with passkey" });
+    if (await passkey.isVisible()) {
+      await page.evaluate(() => {
+        Object.defineProperty(navigator.credentials, "get", {
+          value: async () => {
+            throw new DOMException("Cancelled", "NotAllowedError");
+          },
+        });
+      });
+      await passkey.click();
+      await page.getByText(/Passkey sign-in didn’t finish/).waitFor();
+      assert.ok(await page.getByRole("button", { name: "Sign in with password" }).isEnabled());
+    }
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "PublicKeyCredential", { value: undefined });
+    });
+    await page.goto(`${origin}/sign-in`);
+    await page.locator("#signin-password").waitFor();
+    assert.equal(await passkey.count(), 0);
+    assert.ok(await page.getByRole("button", { name: "Sign in with password" }).isEnabled());
     console.log(
       "Single-submit sign-in, refresh, history, deep link, multi-tab sign-out and failure handling passed.",
     );
@@ -78,6 +107,7 @@ export async function checkPasswordSignIn(browser: Browser, origin: string) {
 
 export async function checkMfa(page: Page, origin: string) {
   await page.goto(`${origin}/security`);
+  await page.getByRole("button", { name: "Set up authenticator", exact: true }).click();
   await page.fill("#totp-enable-pw", password);
   const enrollment = page.waitForResponse(`${origin}/api/auth/two-factor/enable`);
   await page.press("#totp-enable-pw", "Enter");

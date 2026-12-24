@@ -1,5 +1,13 @@
-import { Suspense, lazy, useEffect, useRef } from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  BrowserRouter,
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigationType,
+} from "react-router-dom";
 import { AuthShell, DashboardShell } from "./components/Layout";
 import { Alert, Button } from "./components/ui";
 import { authClient } from "./lib/auth-client";
@@ -46,37 +54,43 @@ const TITLES: Record<string, string> = {
   "/sessions": "Sessions | Auth",
   "/applications": "Applications | Auth",
   "/activity": "Activity | Auth",
-  "/admin": "Admin | Auth",
+  "/admin": "Administration | Auth",
   "/sign-in": "Sign in | Auth",
-  "/register": "Register | Auth",
+  "/register": "Create account | Auth",
   "/verify-email": "Verify email | Auth",
   "/forgot-password": "Forgot password | Auth",
   "/reset-password": "Reset password | Auth",
   "/two-factor": "Two-factor verification | Auth",
   "/consent": "Authorize application | Auth",
-  "/error": "Error | Auth",
+  "/error": "Authentication error | Auth",
   "/docs": "Documentation | Auth",
   "/privacy": "Privacy | Auth",
 };
 
 function RouteMetadata() {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
+  const navigation = useNavigationType();
+  useLayoutEffect(() => {
+    if (location.hash) return;
+    if (navigation !== "POP") window.scrollTo({ top: 0, behavior: "instant" });
+    document.getElementById("main-content")?.focus({ preventScroll: true });
+  }, [location, navigation]);
 
   useEffect(() => {
-    const docs = pathname === "/docs" || pathname.startsWith("/docs/");
-    if (!docs) document.title = TITLES[pathname] ?? "Page not found | Auth";
-    const isPublic = docs || pathname === "/privacy";
+    if (pathname === "/docs" || pathname.startsWith("/docs/")) return;
+    const known = Object.hasOwn(TITLES, pathname);
+    document.title = known ? TITLES[pathname] : "Page not found | Auth";
     let meta = document.querySelector('meta[name="robots"]');
     if (!meta) {
       meta = document.createElement("meta");
       meta.setAttribute("name", "robots");
       document.head.appendChild(meta);
     }
-    meta.setAttribute("content", isPublic ? "index, follow" : "noindex, nofollow");
-    const main = document.getElementById("main-content");
-    if (main) {
-      main.focus({ preventScroll: true });
-    }
+    meta.setAttribute(
+      "content",
+      pathname === "/privacy" ? "index, follow" : known ? "noindex, nofollow" : "noindex, follow",
+    );
   }, [pathname]);
 
   return null;
@@ -87,13 +101,26 @@ function AccountRoute() {
   if (!Object.hasOwn(TITLES, pathname)) {
     return (
       <AuthShell title="Page not found" subtitle="Check the address or choose another page.">
-        <Link to="/" className="underline">
-          Go to your account
-        </Link>
+        <div className="grid gap-3">
+          <Link to="/" className="action-link">
+            Back to overview
+          </Link>
+          <Link to="/docs" className="action-link outline">
+            Browse documentation
+          </Link>
+        </div>
       </AuthShell>
     );
   }
   return <AuthenticatedApp />;
+}
+
+function LoadingPage({ title }: { title: string }) {
+  return (
+    <AuthShell title={title}>
+      <progress aria-label={title} className="block h-1 w-full accent-[var(--primary)]" />
+    </AuthShell>
+  );
 }
 
 function AuthenticatedApp() {
@@ -117,11 +144,7 @@ function AuthenticatedApp() {
   }
 
   if (isPending) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--background)] text-sm text-[var(--muted-foreground)]">
-        Checking your session…
-      </div>
-    );
+    return <LoadingPage title="Checking your session" />;
   }
 
   if (!sessionData?.user) {
@@ -170,7 +193,7 @@ function AuthenticatedApp() {
 export function App() {
   return (
     <BrowserRouter>
-      <Suspense fallback={<output className="p-6 text-sm">Loading…</output>}>
+      <Suspense fallback={<LoadingPage title="Loading page" />}>
         <RouteMetadata />
         <Routes>
           <Route path="/sign-in" element={<SignInPage />} />

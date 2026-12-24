@@ -37,10 +37,7 @@ export function ThemeToggle() {
   ];
 
   return (
-    <fieldset
-      aria-label="Theme preference"
-      className="m-0 inline-flex items-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--muted)] p-0.5"
-    >
+    <fieldset aria-label="Theme preference" className="m-0 inline-flex items-center gap-0.5">
       {options.map((opt) => {
         const Icon = opt.icon;
         const active = mode === opt.value;
@@ -54,11 +51,11 @@ export function ThemeToggle() {
             title={opt.label}
             className={`inline-flex size-8 items-center justify-center rounded-[calc(var(--radius)-2px)] transition-colors ${
               active
-                ? "bg-[var(--background)] text-[var(--primary)] shadow-xs"
+                ? "bg-[var(--primary)]/10 text-[var(--primary)]"
                 : "text-[var(--muted-foreground)] hover:text-[var(--text)]"
             }`}
           >
-            <Icon size={15} weight={active ? "fill" : "regular"} aria-hidden="true" />
+            <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
           </button>
         );
       })}

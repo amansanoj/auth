@@ -10,10 +10,31 @@ export async function checkDocs(origin: string) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.setDefaultTimeout(10000);
+    const base = "https://auth.amansanoj.com";
+    const index = await page.request.get(`${origin}/llms.txt`);
+    const corpus = await page.request.get(`${origin}/llms-full.txt`);
+    const sitemap = await page.request.get(`${origin}/sitemap.xml`);
+    for (const resource of [index, corpus, sitemap]) {
+      assert.equal(resource.status(), 200);
+      assert.doesNotMatch(resource.headers()["content-type"], /text\/html/);
+    }
     for (const doc of pages) {
       const response = await page.goto(origin + doc.url, { waitUntil: "domcontentloaded" });
       assert.equal(response?.status(), 200, doc.url);
       assert.equal(await page.locator("#nd-page h1").textContent(), doc.title);
+      await page.waitForFunction(
+        (description) =>
+          document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content ===
+          description,
+        doc.description,
+      );
+      assert.equal(
+        await page.locator('link[rel="canonical"]').getAttribute("href"),
+        base + doc.url,
+      );
+      assert.ok((await index.text()).includes(`${base}/docs/${doc.slug}.md`));
+      assert.ok((await corpus.text()).includes(doc.body));
+      assert.ok((await sitemap.text()).includes(`<loc>${base}${doc.url}</loc>`));
       const ids = await page
         .locator("#nd-page h2, #nd-page h3")
         .evaluateAll((nodes) => nodes.map((n) => n.id));
@@ -48,6 +69,16 @@ export async function checkDocs(origin: string) {
     await page.keyboard.press("Enter");
     await page.waitForURL("**/docs/authentication-methods#passkeys-and-security-keys");
     await page.locator("#passkeys-and-security-keys").waitFor();
+    await page.goto(`${origin}/privacy`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("heading", { name: "Privacy policy", exact: true }).waitFor();
+    assert.equal(
+      await page.locator('link[rel="canonical"]').getAttribute("href"),
+      `${base}/privacy`,
+    );
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+    );
     assert.deepEqual(errors, []);
     console.log(
       `Verified ${pages.length} documentation pages, Markdown exports and keyboard search.`,

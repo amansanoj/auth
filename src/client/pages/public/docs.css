@@ -52,16 +52,28 @@
   --color-fd-success: var(--success);
   --color-fd-idea: var(--secondary);
 }
-/* Native Fumadocs CSS Custom Highlight API search matches */
-::highlight(fd-search) {
-  background-color: var(--secondary-100);
-  color: var(--secondary-900);
-  text-decoration: none;
+/* Brand taxonomy and reading markers. Blue stays reserved for actions. */
+#nd-sidebar p:has(> .fd-page-tree-item-name),
+#nd-sidebar-mobile p:has(> .fd-page-tree-item-name),
+.prose :is(ul, ol) > li::marker {
+  color: var(--brand-gold-ink);
 }
 
-.dark ::highlight(fd-search) {
-  background-color: var(--secondary-950);
-  color: var(--secondary);
+#fd-spacious-layout .brand-symbol {
+  width: auto;
+  height: 0.875rem;
+}
+
+[role="option"][id^="fd-search-option-"] .prose {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+[role="option"][id^="fd-search-option-"] .prose::highlight(fd-search),
+[role="option"][id^="fd-search-option-"] .prose ::highlight(fd-search) {
+  background-color: var(--brand-gold-tint);
+  color: var(--brand-gold-tint-ink);
   text-decoration: none;
 }
 
@@ -90,13 +102,13 @@
 }
 
 /* Allow only overly long inline code literals to wrap on narrow phones */
-:not(pre) > code {
+.prose :not(pre) > code {
   overflow-wrap: break-word;
 }
 
 /* Keep technical tokens intact inside scrollable documentation tables */
-table td code,
-table th code {
+.prose table td code,
+.prose table th code {
   white-space: nowrap;
 }
 

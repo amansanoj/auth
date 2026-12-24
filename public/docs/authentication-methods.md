@@ -2,19 +2,18 @@
 
 > Passkeys, email and password, TOTP MFA, and recovery codes.
 
-Auth supports phishing-resistant passkeys and credential-based authentication with TOTP MFA.
+Use a passkey or sign in with your email address and password. Open [Profile](/profile) to update your name or email. Manage sign-in methods in [Security](/security).
 
 ## Passkeys and security keys
 
-Open [Security](/security), name the device and choose **Add passkey**. Complete the prompt on your device. Keep another way to sign in before removing an old passkey.
+Name the device and choose **Add passkey**. Complete the prompt on your device. Keep another way to sign in before removing an old passkey.
 
-- Scoped strictly to `rpID: "auth.amansanoj.com"` in production.
-- Supports conditional mediation (browser autofill), multiple passkeys per account, labeling, and removal with last-method protection.
+Production passkeys are registered for `auth.amansanoj.com`. You can register multiple passkeys, rename them and remove unused keys.
 
 ## Email and password
 
 - Passphrases between 12 and 128 characters (no arbitrary character-class rules).
-- Privacy-preserving HaveIBeenPwned k-anonymity check (5-char SHA-1 prefix; ignores `:0` padded entries).
+- Auth checks new passwords against known breaches using a short hash prefix.
 - Email verification required before sign-in in production.
 
 ## Two-factor authentication and recovery codes
