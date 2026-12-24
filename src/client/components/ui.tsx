@@ -190,6 +190,15 @@ export function Modal({
   return (
     <dialog
       ref={dialogRef}
+      onClick={(event) => {
+        if (event.target === dialogRef.current) onClose();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onClose();
+        }
+      }}
       onCancel={(event) => {
         event.preventDefault();
         onClose();

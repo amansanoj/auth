@@ -413,7 +413,8 @@ dialog {
     padding: 0.875rem 1rem;
   }
 
-  .panel-row + .panel-row {
+  .panel-row + .panel-row,
+  .panel > li + li {
     border-top: 1px solid var(--hairline);
   }
 
@@ -422,15 +423,24 @@ dialog {
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
+    width: 100%;
     padding: 0.875rem 1rem;
+    text-align: left;
     text-decoration: none;
     color: inherit;
+    cursor: pointer;
     transition: background-color 150ms var(--ease-brand);
   }
 
   .panel-link:hover {
     background: color-mix(in oklch, var(--muted) 75%, transparent);
     text-decoration: none;
+  }
+
+  .panel-link:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+    background: color-mix(in oklch, var(--muted) 60%, transparent);
   }
 
   .scope-chip {

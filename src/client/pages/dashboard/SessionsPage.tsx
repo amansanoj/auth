@@ -1,7 +1,7 @@
-import { Devices } from "@phosphor-icons/react";
+import { CaretRight, Devices } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Empty, PageHeader, Timestamp, useAccount } from "../../components/Account";
-import { Alert, Badge, ConfirmButton, Disclosure } from "../../components/ui";
+import { Alert, Badge, Button, ConfirmButton, Modal } from "../../components/ui";
 import { deviceLabel, networkLabel } from "../../lib/presentation";
 
 interface SessionItem {
@@ -18,6 +18,9 @@ export function SessionsPage() {
     "/api/account/sessions",
   );
   const [notice, setNotice] = useState("");
+  const [selectedSession, setSelectedSession] = useState<SessionItem | null>(null);
+  const [revoking, setRevoking] = useState(false);
+  const [revokeError, setRevokeError] = useState(false);
   const others = data?.sessions.filter((s) => !s.isCurrent) ?? [];
   async function revoke(id?: string) {
     const response = await fetch(
@@ -67,54 +70,110 @@ export function SessionsPage() {
                   </div>
                   <ul className="panel">
                     {rows.map((s) => (
-                      <li key={s.id} className="panel-row items-start">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <Devices
-                              size={16}
-                              className="text-[var(--primary)] shrink-0"
+                      <li key={s.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRevokeError(false);
+                            setSelectedSession(s);
+                          }}
+                          className="panel-link"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <Devices
+                                size={16}
+                                className="text-[var(--primary)] shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span className="record-title truncate">
+                                {deviceLabel(s.userAgent)}
+                              </span>
+                            </div>
+                            <p className="meta mt-0.5">
+                              Signed in <Timestamp value={s.createdAt} />
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {current && <Badge variant="primary">Current</Badge>}
+                            <CaretRight
+                              size={14}
+                              className="text-[var(--muted-foreground)] shrink-0"
                               aria-hidden="true"
                             />
-                            <h3 className="record-title">{deviceLabel(s.userAgent)}</h3>
                           </div>
-                          <p className="meta mt-0.5">
-                            Signed in <Timestamp value={s.createdAt} />
-                          </p>
-                          <Disclosure compact label="Details">
-                            <dl className="detail-grid">
-                              <dt>IP address</dt>
-                              <dd>
-                                <code>{networkLabel(s.ipAddress)}</code>
-                              </dd>
-                              <dt>Expires</dt>
-                              <dd>
-                                <Timestamp value={s.expiresAt} />
-                              </dd>
-                              <dt>Browser details</dt>
-                              <dd className="meta">{s.userAgent || "Not reported"}</dd>
-                            </dl>
-                          </Disclosure>
-                        </div>
-                        {current ? (
-                          <Badge variant="primary">Current</Badge>
-                        ) : (
-                          <ConfirmButton
-                            variant="outline"
-                            size="sm"
-                            type="button"
-                            action="Sign out session"
-                            description={`Sign out ${deviceLabel(s.userAgent)} at ${networkLabel(s.ipAddress)}? That browser will need to sign in again.`}
-                            onConfirm={() => revoke(s.id)}
-                          >
-                            Sign out
-                          </ConfirmButton>
-                        )}
+                        </button>
                       </li>
                     ))}
                   </ul>
                 </section>
               );
             })}
+            <Modal
+              open={Boolean(selectedSession)}
+              onClose={() => {
+                if (!revoking) setSelectedSession(null);
+              }}
+              title={selectedSession ? deviceLabel(selectedSession.userAgent) : ""}
+              description={selectedSession?.isCurrent ? "Current session" : "Active session"}
+            >
+              {selectedSession && (
+                <div className="space-y-4">
+                  {revokeError && (
+                    <Alert variant="destructive">
+                      Couldn't sign out this session. Refresh to check its current status.
+                    </Alert>
+                  )}
+                  <dl className="detail-grid">
+                    <dt>Signed in</dt>
+                    <dd>
+                      <Timestamp value={selectedSession.createdAt} />
+                    </dd>
+                    <dt>Expires</dt>
+                    <dd>
+                      <Timestamp value={selectedSession.expiresAt} />
+                    </dd>
+                    <dt>IP address</dt>
+                    <dd>
+                      <code>{networkLabel(selectedSession.ipAddress)}</code>
+                    </dd>
+                    <dt>Browser details</dt>
+                    <dd className="meta">{selectedSession.userAgent || "Not reported"}</dd>
+                  </dl>
+                  <div className="flex flex-wrap justify-end gap-2 pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={revoking}
+                      onClick={() => setSelectedSession(null)}
+                    >
+                      Close
+                    </Button>
+                    {!selectedSession.isCurrent && (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        disabled={revoking}
+                        onClick={async () => {
+                          setRevoking(true);
+                          setRevokeError(false);
+                          try {
+                            await revoke(selectedSession.id);
+                            setSelectedSession(null);
+                          } catch {
+                            setRevokeError(true);
+                          } finally {
+                            setRevoking(false);
+                          }
+                        }}
+                      >
+                        {revoking ? "Signing out…" : "Sign out session"}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </Modal>
           </>
         ))}
     </div>

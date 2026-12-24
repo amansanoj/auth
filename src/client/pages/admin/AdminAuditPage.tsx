@@ -1,6 +1,7 @@
+import { CaretRight } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Timestamp } from "../../components/Account";
-import { Alert, Badge, Button, Disclosure, Input } from "../../components/ui";
+import { Alert, Badge, Button, Input, Modal } from "../../components/ui";
 import { networkLabel } from "../../lib/presentation";
 import { AdminLayout } from "./AdminLayout";
 
@@ -26,6 +27,7 @@ export function AdminAuditPage() {
   const [q, setQ] = useState("");
   const [targetType, setTargetType] = useState("");
   const [offset, setOffset] = useState(0);
+  const [selectedEntry, setSelectedEntry] = useState<AuditRow | null>(null);
   const limit = 25;
 
   const load = useCallback(async () => {
@@ -110,53 +112,40 @@ export function AdminAuditPage() {
         ) : (
           <ul className="panel">
             {pageRows.map((entry) => (
-              <li key={entry.id} className="panel-row flex-col items-stretch gap-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <code className="text-xs font-medium text-[var(--text)]">{entry.action}</code>
-                    {entry.targetLabel && (
-                      <span className="text-sm text-[var(--text)] truncate">
-                        {entry.targetLabel}
-                      </span>
-                    )}
-                    {entry.outcome !== "success" && (
-                      <Badge variant="destructive">{entry.outcome}</Badge>
-                    )}
+              <li key={entry.id}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedEntry(entry)}
+                  className="panel-link"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <code className="text-xs font-medium text-[var(--text)]">{entry.action}</code>
+                      {entry.targetLabel && (
+                        <span className="text-sm text-[var(--text)] truncate">
+                          {entry.targetLabel}
+                        </span>
+                      )}
+                      {entry.outcome !== "success" && (
+                        <Badge variant="destructive">{entry.outcome}</Badge>
+                      )}
+                    </div>
+                    <p className="meta truncate">
+                      Actor: {entry.actorEmail ?? "System"}
+                      {entry.actorRole ? ` (${entry.actorRole})` : ""}
+                    </p>
                   </div>
-                  <span className="meta shrink-0">
-                    <Timestamp value={entry.createdAt} />
-                  </span>
-                </div>
-                <p className="meta">
-                  Actor: {entry.actorEmail ?? "System"}
-                  {entry.actorRole ? ` (${entry.actorRole})` : ""}
-                </p>
-                <Disclosure compact label="Details">
-                  <dl className="detail-grid">
-                    <dt>Target type</dt>
-                    <dd>{entry.targetType}</dd>
-                    {entry.targetId && (
-                      <div className="contents">
-                        <dt>Target ID</dt>
-                        <dd>
-                          <code>{entry.targetId}</code>
-                        </dd>
-                      </div>
-                    )}
-                    <dt>IP address</dt>
-                    <dd>
-                      <code>{networkLabel(entry.ipAddress)}</code>
-                    </dd>
-                    {entry.metadata && (
-                      <div className="contents">
-                        <dt>Metadata</dt>
-                        <dd>
-                          <code>{JSON.stringify(entry.metadata)}</code>
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-                </Disclosure>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="meta">
+                      <Timestamp value={entry.createdAt} />
+                    </span>
+                    <CaretRight
+                      size={14}
+                      className="text-[var(--muted-foreground)] shrink-0"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </button>
               </li>
             ))}
           </ul>
@@ -184,6 +173,58 @@ export function AdminAuditPage() {
             </Button>
           </div>
         )}
+
+        <Modal
+          open={Boolean(selectedEntry)}
+          onClose={() => setSelectedEntry(null)}
+          title={selectedEntry?.action ?? ""}
+          description={selectedEntry?.targetLabel ?? undefined}
+        >
+          {selectedEntry && (
+            <div className="space-y-4">
+              <dl className="detail-grid">
+                <dt>Time</dt>
+                <dd>
+                  <Timestamp value={selectedEntry.createdAt} />
+                </dd>
+                <dt>Actor</dt>
+                <dd>
+                  {selectedEntry.actorEmail ?? "System"}
+                  {selectedEntry.actorRole ? ` (${selectedEntry.actorRole})` : ""}
+                </dd>
+                <dt>Outcome</dt>
+                <dd>{selectedEntry.outcome}</dd>
+                <dt>Target type</dt>
+                <dd>{selectedEntry.targetType}</dd>
+                {selectedEntry.targetId && (
+                  <>
+                    <dt>Target ID</dt>
+                    <dd>
+                      <code>{selectedEntry.targetId}</code>
+                    </dd>
+                  </>
+                )}
+                <dt>IP address</dt>
+                <dd>
+                  <code>{networkLabel(selectedEntry.ipAddress)}</code>
+                </dd>
+                {selectedEntry.metadata && (
+                  <>
+                    <dt>Metadata</dt>
+                    <dd>
+                      <code>{JSON.stringify(selectedEntry.metadata)}</code>
+                    </dd>
+                  </>
+                )}
+              </dl>
+              <div className="flex justify-end pt-2">
+                <Button type="button" variant="outline" onClick={() => setSelectedEntry(null)}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          )}
+        </Modal>
       </div>
     </AdminLayout>
   );
