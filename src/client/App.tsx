@@ -9,6 +9,7 @@ import {
   useNavigationType,
 } from "react-router-dom";
 import { AuthShell, DashboardShell } from "./components/Layout";
+import { ReauthProvider } from "./components/ReauthProvider";
 import { Alert, Button } from "./components/ui";
 import { authClient } from "./lib/auth-client";
 import { ConsentPage } from "./pages/auth/ConsentPage";
@@ -264,23 +265,25 @@ function AuthenticatedApp() {
 export function App() {
   return (
     <BrowserRouter>
-      <Suspense fallback={<LoadingPage title="Loading page" />}>
-        <RouteMetadata />
-        <Routes>
-          <Route path="/sign-in" element={<SignInPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/two-factor" element={<TwoFactorPage />} />
-          <Route path="/consent" element={<ConsentPage />} />
-          <Route path="/error" element={<ErrorPage />} />
-          <Route path="/docs" element={<DocsPage />} />
-          <Route path="/docs/:slug" element={<DocsPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="/*" element={<AccountRoute />} />
-        </Routes>
-      </Suspense>
+      <ReauthProvider>
+        <Suspense fallback={<LoadingPage title="Loading page" />}>
+          <RouteMetadata />
+          <Routes>
+            <Route path="/sign-in" element={<SignInPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/two-factor" element={<TwoFactorPage />} />
+            <Route path="/consent" element={<ConsentPage />} />
+            <Route path="/error" element={<ErrorPage />} />
+            <Route path="/docs" element={<DocsPage />} />
+            <Route path="/docs/:slug" element={<DocsPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/*" element={<AccountRoute />} />
+          </Routes>
+        </Suspense>
+      </ReauthProvider>
     </BrowserRouter>
   );
 }

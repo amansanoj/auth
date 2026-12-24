@@ -453,19 +453,30 @@ accountRoutes.post("/reauth", async (c) => {
     return c.json({ error: "Password is required for step-up verification." }, 400);
   }
 
-  const verifyRes = await ctx.auth.api.signInEmail({
-    body: {
-      email: ctx.user.email,
-      password: body.password,
-    },
-    asResponse: true,
-  });
+  const db = drizzle(c.env.DB, { schema });
+  const [credAccount] = await db
+    .select({ password: account.password })
+    .from(account)
+    .where(and(eq(account.userId, ctx.user.id), eq(account.providerId, "credential")))
+    .limit(1);
 
-  if (!verifyRes.ok) {
-    return c.json({ error: "Invalid password." }, 403);
+  if (!credAccount?.password) {
+    return c.json(
+      { error: "No password is configured on this account. Sign in again to continue." },
+      400,
+    );
   }
 
-  const db = drizzle(c.env.DB, { schema });
+  const authCtx = await ctx.auth.$context;
+  const valid = await authCtx.password.verify({
+    hash: credAccount.password,
+    password: body.password,
+  });
+
+  if (!valid) {
+    return c.json({ error: "Incorrect password." }, 403);
+  }
+
   const settings = await getPlatformSettings(db, c.env);
   await db
     .update(sessionTable)

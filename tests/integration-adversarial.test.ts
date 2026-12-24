@@ -618,6 +618,52 @@ describe("Integration & Adversarial Security", () => {
       expect(passkeyOpts.user.name).not.toBe("iCloud Keychain");
       expect(passkeyOpts.user.displayName).not.toBe("iCloud Keychain");
 
+      // Step-up reauth verifies password directly without creating an orphan session
+      const beforeSessions = await platform.env.DB.prepare(
+        "SELECT COUNT(*) AS cnt FROM session",
+      ).first<{ cnt: number }>();
+
+      const badReauth = await app.request(
+        "http://localhost:8787/api/account/reauth",
+        {
+          method: "POST",
+          headers: {
+            cookie: ownerCookie,
+            origin: "http://localhost:8787",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ password: "wrong-password-123" }),
+        },
+        env,
+      );
+      expect(badReauth.status).toBe(403);
+
+      const goodReauth = await app.request(
+        "http://localhost:8787/api/account/reauth",
+        {
+          method: "POST",
+          headers: {
+            cookie: ownerCookie,
+            origin: "http://localhost:8787",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ password: "correct-horse-battery-staple-99" }),
+        },
+        env,
+      );
+      expect(goodReauth.status).toBe(200);
+      const reauthJson = (await goodReauth.json()) as {
+        ok: boolean;
+        reauth: { recent: boolean };
+      };
+      expect(reauthJson.ok).toBe(true);
+      expect(reauthJson.reauth.recent).toBe(true);
+
+      const afterSessions = await platform.env.DB.prepare(
+        "SELECT COUNT(*) AS cnt FROM session",
+      ).first<{ cnt: number }>();
+      expect(afterSessions?.cnt).toBe(beforeSessions?.cnt);
+
       void getCapturedTestEmails;
     } finally {
       for (const id of createdUserIds) {
