@@ -191,7 +191,7 @@ try {
     await page.fill("#signin-email", "e2e-owner@example.com");
     await page.fill("#signin-password", "correct-horse-battery-staple-99");
     await page.click('button[type="submit"]');
-    await page.waitForURL((u) => u.pathname === "/consent", { timeout: 10000 });
+    await page.getByRole("heading", { name: "Authorize application" }).waitFor({ timeout: 10000 });
 
     // Verify server-verified client name is rendered on consent screen
     await page.waitForSelector('text="Parts E2E App"');
