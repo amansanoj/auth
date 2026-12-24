@@ -47,7 +47,7 @@ export function SessionsPage() {
               const rows = current ? data.sessions.filter((s) => s.isCurrent) : others;
               if (!rows.length) return null;
               return (
-                <section key={String(current)}>
+                <section key={String(current)} className="space-y-3">
                   <div className="row-head">
                     <h2 className="section-label">
                       {current ? "This session" : `Other sessions · ${rows.length}`}
@@ -65,18 +65,22 @@ export function SessionsPage() {
                       </ConfirmButton>
                     )}
                   </div>
-                  <ul>
+                  <ul className="panel">
                     {rows.map((s) => (
-                      <li key={s.id} className="record">
-                        <div className="min-w-0">
+                      <li key={s.id} className="panel-row items-start">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <Devices size={18} aria-hidden="true" />
+                            <Devices
+                              size={16}
+                              className="text-[var(--primary)] shrink-0"
+                              aria-hidden="true"
+                            />
                             <h3 className="record-title">{deviceLabel(s.userAgent)}</h3>
                           </div>
-                          <p className="meta mt-1">
+                          <p className="meta mt-0.5">
                             Signed in <Timestamp value={s.createdAt} />
                           </p>
-                          <Disclosure label="Session details">
+                          <Disclosure compact label="Details">
                             <dl className="detail-grid">
                               <dt>IP address</dt>
                               <dd>

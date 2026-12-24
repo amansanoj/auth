@@ -34,7 +34,7 @@ export function ActivityPage() {
     groups.set(date, list);
   }
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         title="Activity"
         description="Review sign-ins and changes to your account. If you don’t recognize an event, check your active sessions."
@@ -48,19 +48,38 @@ export function ActivityPage() {
               </Empty>
             )}
             {Array.from(groups, ([date, events]) => (
-              <section className="day-group" key={date}>
+              <section className="space-y-2.5" key={date}>
                 <h2 className="section-label">{date}</h2>
-                <ul>
+                <ul className="panel">
                   {events.map((ev) => {
                     const Icon = eventIcon(ev.eventType);
                     return (
-                      <li key={ev.id} className="record">
-                        <div className="flex items-start gap-3">
-                          <Icon size={18} className="mt-0.5" aria-hidden="true" />
-                          <div className="min-w-0">
-                            <h3 className="record-title">{eventLabel(ev)}</h3>
-                            {ev.userAgent && <p className="meta">{deviceLabel(ev.userAgent)}</p>}
-                            <Disclosure label="Event details">
+                      <li key={ev.id} className="panel-row items-start">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                          <Icon
+                            size={16}
+                            className="mt-1 shrink-0 text-[var(--primary)]"
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                              <h3 className="record-title">
+                                {eventLabel(ev)}
+                                {ev.userAgent && (
+                                  <span className="font-normal text-[var(--muted-foreground)]">
+                                    {" "}
+                                    · {deviceLabel(ev.userAgent)}
+                                  </span>
+                                )}
+                              </h3>
+                              <time className="meta shrink-0" dateTime={ev.createdAt}>
+                                {new Date(ev.createdAt).toLocaleTimeString(undefined, {
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                })}
+                              </time>
+                            </div>
+                            <Disclosure compact label="Details">
                               <dl className="detail-grid">
                                 <dt>Time</dt>
                                 <dd>
@@ -82,12 +101,6 @@ export function ActivityPage() {
                             </Disclosure>
                           </div>
                         </div>
-                        <time className="meta" dateTime={ev.createdAt}>
-                          {new Date(ev.createdAt).toLocaleTimeString(undefined, {
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })}
-                        </time>
                       </li>
                     );
                   })}

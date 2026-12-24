@@ -1,4 +1,4 @@
-import { Fingerprint, SignIn } from "@phosphor-icons/react";
+import { Fingerprint } from "@phosphor-icons/react";
 import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -250,8 +250,7 @@ export function SignInPage() {
               className="w-full"
               disabled={busy}
             >
-              <SignIn size={16} aria-hidden="true" />
-              <span>{loading ? "Signing in…" : "Sign in with password"}</span>
+              {loading ? "Signing in…" : "Sign in with password"}
             </Button>
           </form>
         </div>

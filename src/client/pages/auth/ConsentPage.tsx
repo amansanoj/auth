@@ -1,8 +1,7 @@
-import { Check, X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
-import { Alert, Button } from "../../components/ui";
+import { Badge, Button } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 import { SCOPE_LABELS } from "../../lib/permissions";
 
@@ -105,11 +104,33 @@ function ConsentRequest({ search, retry }: { search: string; retry: () => void }
     );
 
   const { client, scopes, resources } = context;
+  const identityScopes = scopes.filter(
+    (s) => (SCOPE_LABELS[s]?.category ?? "Application") === "Identity",
+  );
+  const appScopes = scopes.filter(
+    (s) => (SCOPE_LABELS[s]?.category ?? "Application") === "Application",
+  );
+
+  const renderScopeRow = (scope: string) => {
+    const isWrite = scope.endsWith(":write");
+    return (
+      <li key={scope} className="panel-row flex-col items-start gap-1">
+        <div className="flex w-full items-center justify-between gap-2">
+          <span className="text-sm text-[var(--text)]">
+            {SCOPE_LABELS[scope]?.description ?? "Application-specific permission"}
+          </span>
+          {isWrite && <Badge variant="secondary">Write</Badge>}
+        </div>
+        <code className="text-xs text-[var(--muted-foreground)]">{scope}</code>
+      </li>
+    );
+  };
+
   return (
     <AuthShell title="Authorize application">
       <div className="space-y-5 text-sm [overflow-wrap:anywhere]">
-        <div className="space-y-1">
-          <p>
+        <div className="panel p-4 space-y-1">
+          <p className="text-sm text-[var(--text)]">
             <strong>
               <bdi>{client.name || client.clientId}</bdi>
             </strong>{" "}
@@ -128,31 +149,29 @@ function ConsentRequest({ search, retry }: { search: string; retry: () => void }
         </div>
         {resources.length > 0 && (
           <div className="space-y-2">
-            <h2 className="font-semibold">Protected resources</h2>
-            {resources.map((resource) => (
-              <p key={resource} className="font-mono text-xs">
-                <bdi>{resource}</bdi>
-              </p>
-            ))}
+            <h2 className="section-label">Protected resources</h2>
+            <ul className="panel">
+              {resources.map((resource) => (
+                <li key={resource} className="panel-row font-mono text-xs text-[var(--text)]">
+                  <bdi>{resource}</bdi>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
-        <div>
-          <h2 className="font-semibold">Requested permissions</h2>
-          <ul className="mt-2 divide-y divide-[var(--border)] border-y border-[var(--border)]">
-            {scopes.map((scope) => (
-              <li
-                key={scope}
-                className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 py-3"
-              >
-                <span className="flex-auto basis-44">
-                  {SCOPE_LABELS[scope]?.description ?? "Application-specific permission"}
-                </span>
-                <code className="text-xs text-[var(--muted-foreground)]">{scope}</code>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="text-[var(--muted-foreground)]">
+        {identityScopes.length > 0 && (
+          <div className="space-y-2">
+            <h2 className="section-label">Account identity</h2>
+            <ul className="panel">{identityScopes.map(renderScopeRow)}</ul>
+          </div>
+        )}
+        {appScopes.length > 0 && (
+          <div className="space-y-2">
+            <h2 className="section-label">Application permissions</h2>
+            <ul className="panel">{appScopes.map(renderScopeRow)}</ul>
+          </div>
+        )}
+        <p className="text-xs text-[var(--muted-foreground)]">
           Approving grants the permissions above. You can revoke access later in Applications.
         </p>
         <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
@@ -162,11 +181,9 @@ function ConsentRequest({ search, retry }: { search: string; retry: () => void }
             onClick={() => handleDecision(false)}
             disabled={!!decision}
           >
-            <X size={16} aria-hidden="true" />
             {decision === "deny" ? "Denying…" : "Deny"}
           </Button>
           <Button type="button" onClick={() => handleDecision(true)} disabled={!!decision}>
-            <Check size={16} aria-hidden="true" />
             {decision === "approve" ? "Approving…" : "Approve"}
           </Button>
         </div>

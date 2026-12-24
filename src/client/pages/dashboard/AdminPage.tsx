@@ -1,4 +1,4 @@
-import { ArrowsClockwise, Plus, Trash } from "@phosphor-icons/react";
+import { Plus } from "@phosphor-icons/react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { PageHeader, Timestamp } from "../../components/Account";
 import {
@@ -320,11 +320,11 @@ export function AdminPage() {
             {clients.length === 0 ? (
               <p className="meta">No OAuth clients registered.</p>
             ) : (
-              <ul className="divide-y divide-[var(--border)]">
+              <ul className="panel">
                 {clients.map((cl) => (
-                  <li key={cl.id} className="space-y-2 py-4">
+                  <li key={cl.id} className="panel-row flex-col items-stretch gap-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-sm font-semibold text-[var(--text)]">
                           {cl.name ?? cl.clientId}
                         </p>
@@ -333,9 +333,9 @@ export function AdminPage() {
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="meta">
+                        <Badge variant="neutral">
                           {cl.tokenEndpointAuthMethod === "none" ? "Public" : "Confidential"}
-                        </span>
+                        </Badge>
                         {cl.tokenEndpointAuthMethod !== "none" && (
                           <ConfirmButton
                             type="button"
@@ -345,8 +345,7 @@ export function AdminPage() {
                             description={`The current secret for ${cl.name ?? cl.clientId} will stop working immediately.`}
                             onConfirm={() => handleRotateSecret(cl.clientId)}
                           >
-                            <ArrowsClockwise size={14} aria-hidden="true" />
-                            <span>Rotate secret</span>
+                            Rotate secret
                           </ConfirmButton>
                         )}
                         <ConfirmButton
@@ -357,12 +356,11 @@ export function AdminPage() {
                           description={`Remove ${cl.name ?? cl.clientId} and prevent it from requesting further access.`}
                           onConfirm={() => handleDeleteClient(cl.clientId)}
                         >
-                          <span>Delete</span>
-                          <Trash size={14} aria-hidden="true" />
+                          Delete
                         </ConfirmButton>
                       </div>
                     </div>
-                    <Disclosure label="Access and redirects">
+                    <Disclosure compact label="Access and redirects">
                       <dl className="detail-grid">
                         {[
                           ["Redirect URIs", cl.redirectUris],
@@ -387,29 +385,33 @@ export function AdminPage() {
           {/* Protected resources */}
           <section className="space-y-3">
             <h2>Protected resources</h2>
-            <ul className="divide-y divide-[var(--border)]">
+            <ul className="panel">
               {resources.map((r) => (
-                <li key={r.id} className="py-3.5">
-                  <p className="text-sm font-semibold text-[var(--text)]">{r.name}</p>
-                  <p className="mt-0.5 font-mono text-xs text-[var(--muted-foreground)]">
-                    {r.identifier}
-                  </p>
-                  <p className="meta mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono">
+                <li key={r.id} className="panel-row flex-col items-start gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--text)]">{r.name}</p>
+                    <p className="mt-0.5 font-mono text-xs text-[var(--muted-foreground)]">
+                      {r.identifier}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
                     {(r.allowedScopes ?? []).map((s) => (
-                      <code key={s}>{s}</code>
+                      <code key={s} className="scope-chip">
+                        {s}
+                      </code>
                     ))}
-                  </p>
+                  </div>
                 </li>
               ))}
             </ul>
           </section>
 
           {/* Invitations */}
-          <section className="min-w-0">
+          <section className="min-w-0 space-y-4">
             <h2 className="text-lg font-semibold text-[var(--text)]">Invitations</h2>
             <form
               onSubmit={handleCreateInvite}
-              className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end"
+              className="flex max-w-lg flex-col gap-3 sm:flex-row sm:items-end"
             >
               <div className="flex-1 space-y-1.5">
                 <Label htmlFor="adm-invite-email">Invitee email</Label>
@@ -427,25 +429,29 @@ export function AdminPage() {
               </Button>
             </form>
             {oneTimeInviteUrl && (
-              <div className="mt-4 space-y-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--background)] p-3">
+              <div className="space-y-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-3">
                 <p className="text-xs font-medium text-[var(--text)]">One-time invitation link</p>
                 <p className="break-all font-mono text-xs text-[var(--muted-foreground)]">
                   {oneTimeInviteUrl}
                 </p>
-                <CopyButton value={oneTimeInviteUrl} label="Copy invite link" />
-                <Button type="button" variant="ghost" onClick={() => setOneTimeInviteUrl(null)}>
-                  Hide link
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <CopyButton value={oneTimeInviteUrl} label="Copy invite link" />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setOneTimeInviteUrl(null)}
+                  >
+                    Hide link
+                  </Button>
+                </div>
               </div>
             )}
             {invites.length > 0 && (
-              <ul className="mt-4 divide-y divide-[var(--border)] text-xs">
+              <ul className="panel text-xs">
                 {invites.map((inv) => (
-                  <li
-                    key={inv.id}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2"
-                  >
-                    <span className="font-mono text-[var(--text)]">
+                  <li key={inv.id} className="panel-row">
+                    <span className="min-w-0 font-mono text-[var(--text)] truncate">
                       {inv.email}
                       <span className="meta block font-sans">
                         Expiry · <Timestamp value={inv.expiresAt} />

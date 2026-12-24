@@ -201,6 +201,13 @@ try {
       0,
       "Axe violations on /consent",
     );
+    if (process.env.CAPTURE_SCREENSHOTS === "1") {
+      const outDir =
+        "/Users/aman/.gemini/antigravity/brain/8082ebe6-8866-42c3-9c7c-c39bd115c596/screenshots";
+      await page.click('button[aria-label="Light theme"]');
+      await page.waitForTimeout(100);
+      await page.screenshot({ path: `${outDir}/v3-after-consent-light-1440.png` });
+    }
 
     await page.click('button:has-text("Approve")');
     await page.waitForURL((u) => u.href.startsWith(redirectUri), { timeout: 10000 });
@@ -255,10 +262,15 @@ try {
     await page.click('button:has-text("Sign in with passkey")');
     await page.waitForURL((u) => u.pathname === "/", { timeout: 10000 });
 
+    const navGroupLabels = await page.locator(".nav-group-label").count();
+    assert.equal(navGroupLabels, 0, "Sidebar must not render artificial .nav-group-label headings");
+
     if (process.env.CAPTURE_SCREENSHOTS === "1") {
       const outDir =
         "/Users/aman/.gemini/antigravity/brain/8082ebe6-8866-42c3-9c7c-c39bd115c596/screenshots";
       await page.setViewportSize({ width: 1440, height: 900 });
+      await page.click('button[aria-label="Light theme"]');
+      await page.waitForTimeout(150);
       for (const [route, name] of [
         ["/", "overview"],
         ["/profile", "profile"],
@@ -269,13 +281,26 @@ try {
         ["/admin", "admin"],
       ] as const) {
         await page.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle" });
-        await page.screenshot({ path: `${outDir}/v2-after-${name}-light-1440.png` });
+        await page.waitForTimeout(100);
+        await page.screenshot({ path: `${outDir}/v3-after-${name}-light-1440.png` });
       }
-      await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
       await page.click('button[aria-label="Dark theme"]');
       await page.waitForTimeout(150);
-      await page.screenshot({ path: `${outDir}/v2-after-overview-dark-1440.png` });
+      for (const [route, name] of [
+        ["/", "overview"],
+        ["/security", "security"],
+        ["/admin", "admin"],
+      ] as const) {
+        await page.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle" });
+        await page.waitForTimeout(100);
+        await page.screenshot({ path: `${outDir}/v3-after-${name}-dark-1440.png` });
+      }
       await page.click('button[aria-label="Light theme"]');
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
+      await page.waitForTimeout(100);
+      await page.screenshot({ path: `${outDir}/v3-after-overview-light-375.png` });
+      await page.setViewportSize({ width: 1440, height: 900 });
     }
 
     await page.getByRole("navigation", { name: "Account sections" }).waitFor();

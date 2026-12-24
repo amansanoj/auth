@@ -1,6 +1,6 @@
+import { CaretRight } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
-import { PageHeader, Timestamp, useAccount } from "../../components/Account";
-import { Badge } from "../../components/ui";
+import { Timestamp, useAccount } from "../../components/Account";
 import { deviceLabel, eventLabel } from "../../lib/presentation";
 
 interface OverviewData {
@@ -28,115 +28,177 @@ interface OverviewData {
   };
 }
 
+function initials(name: string, email: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  if (parts[0]?.length) return parts[0].slice(0, 2).toUpperCase();
+  return email.slice(0, 2).toUpperCase();
+}
+
 export function OverviewPage() {
   const { data, pending } = useAccount<OverviewData>("/api/account/overview");
   const activity = useAccount<{
     events: {
+      id: string;
       eventType: string;
       description: string;
       createdAt: string;
       userAgent: string | null;
     }[];
-  }>("/api/account/activity?limit=1");
+  }>("/api/account/activity?limit=3");
   if (pending || !data) return pending;
   const { user, methods, counts } = data;
-  const last = activity.data?.events[0];
+  const events = activity.data?.events ?? [];
   return (
     <div className="space-y-7">
-      <PageHeader
-        title={user.name}
-        description={user.email}
-        action={
-          <Link to="/profile" className="action-link outline">
-            Edit profile
-          </Link>
-        }
-      />
-      <div className="flex flex-wrap items-center gap-3">
-        <Badge variant={user.emailVerified ? "success" : "neutral"}>
+      <header className="page-head">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div
+            aria-hidden="true"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-[var(--hairline)] bg-[var(--card)] font-semibold text-sm text-[var(--primary)]"
+          >
+            {initials(user.name, user.email)}
+          </div>
+          <div className="min-w-0">
+            <h1 className="page-title truncate">{user.name}</h1>
+            <p className="mt-0.5 text-sm text-[var(--muted-foreground)] truncate">{user.email}</p>
+          </div>
+        </div>
+        <Link to="/profile" className="action-link outline">
+          Edit profile
+        </Link>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--muted-foreground)]">
+        <span className="inline-flex items-center gap-1.5 text-[var(--text)] font-medium">
+          <span
+            aria-hidden="true"
+            className={`status-dot ${user.emailVerified ? "bg-[var(--success)]" : "bg-[var(--warning)]"}`}
+          />
           {user.emailVerified ? "Email verified" : "Email unverified"}
-        </Badge>
+        </span>
         {!user.emailVerified && (
-          <Link to="/verify-email" className="form-link">
+          <Link to="/verify-email" className="form-link text-xs">
             Verify email
           </Link>
         )}
-        <span className="meta">
+        <span>
           Member since <Timestamp short value={user.createdAt} />
         </span>
       </div>
-      <section>
+
+      <section className="space-y-3">
         <div className="row-head">
           <h2>Sign-in methods</h2>
           <Link className="form-link" to="/security">
             Manage security
           </Link>
         </div>
-        <dl className="summary-grid">
-          <div>
-            <dt>Passkeys</dt>
-            <dd>{methods.passkeyCount ? `${methods.passkeyCount} registered` : "None added"}</dd>
+        <div className="panel">
+          <Link to="/security" className="panel-link">
+            <div>
+              <p className="text-sm font-medium text-[var(--text)]">Passkeys</p>
+              <p className="meta">
+                {methods.passkeyCount
+                  ? `${methods.passkeyCount} registered`
+                  : "None added — use your device or a security key"}
+              </p>
+            </div>
+            <CaretRight
+              size={16}
+              className="text-[var(--muted-foreground)] shrink-0"
+              aria-hidden="true"
+            />
+          </Link>
+          <div className="border-t border-[var(--hairline)]">
+            <Link to="/security#two-factor" className="panel-link">
+              <div>
+                <p className="text-sm font-medium text-[var(--text)]">Authenticator app</p>
+                <p className="meta">{methods.twoFactorEnabled ? "Enabled" : "Not set up"}</p>
+              </div>
+              <CaretRight
+                size={16}
+                className="text-[var(--muted-foreground)] shrink-0"
+                aria-hidden="true"
+              />
+            </Link>
           </div>
-          <div>
-            <dt>Password</dt>
-            <dd>{methods.hasPassword ? "Configured" : "Not set"}</dd>
-          </div>
-          <div>
-            <dt>Authenticator</dt>
-            <dd>{methods.twoFactorEnabled ? "Enabled" : "Not set up"}</dd>
-          </div>
-        </dl>
-        {!methods.passkeyCount && (
-          <p className="meta mt-4">
-            Use your device or a security key to sign in without a password.{" "}
-            <Link to="/security">Add a passkey</Link>
-          </p>
-        )}
-        {methods.twoFactorEnabled && (
-          <p className="meta mt-4">
-            Keep a copy of your recovery codes somewhere you can access without your phone.
-          </p>
-        )}
-      </section>
-      <section>
-        <h2>Account access</h2>
-        <div className="mt-4 grid gap-5 sm:grid-cols-2">
-          <div>
-            <p className="section-label">Sessions · {counts.sessions}</p>
-            <p className="mt-1">
-              <Link to="/sessions" className="form-link">
-                Review signed-in devices
-              </Link>
-            </p>
-          </div>
-          <div>
-            <p className="section-label">Applications · {counts.applications}</p>
-            <p className="mt-1">
-              <Link to="/applications" className="form-link">
-                View connected applications
-              </Link>
-            </p>
+          <div className="border-t border-[var(--hairline)]">
+            <Link to="/security" className="panel-link">
+              <div>
+                <p className="text-sm font-medium text-[var(--text)]">Password</p>
+                <p className="meta">{methods.hasPassword ? "Configured" : "Not set"}</p>
+              </div>
+              <CaretRight
+                size={16}
+                className="text-[var(--muted-foreground)] shrink-0"
+                aria-hidden="true"
+              />
+            </Link>
           </div>
         </div>
       </section>
-      <section>
+
+      <section className="space-y-3">
+        <h2>Access</h2>
+        <div className="panel">
+          <Link to="/sessions" className="panel-link">
+            <div>
+              <p className="text-sm font-medium text-[var(--text)]">Sessions</p>
+              <p className="meta">
+                {counts.sessions} {counts.sessions === 1 ? "active session" : "active sessions"}
+              </p>
+            </div>
+            <CaretRight
+              size={16}
+              className="text-[var(--muted-foreground)] shrink-0"
+              aria-hidden="true"
+            />
+          </Link>
+          <div className="border-t border-[var(--hairline)]">
+            <Link to="/applications" className="panel-link">
+              <div>
+                <p className="text-sm font-medium text-[var(--text)]">Connected applications</p>
+                <p className="meta">
+                  {counts.applications === 0
+                    ? "None connected"
+                    : `${counts.applications} ${counts.applications === 1 ? "application" : "applications"}`}
+                </p>
+              </div>
+              <CaretRight
+                size={16}
+                className="text-[var(--muted-foreground)] shrink-0"
+                aria-hidden="true"
+              />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-3">
         <div className="row-head">
-          <h2>Latest activity</h2>
+          <h2>Recent activity</h2>
           <Link className="form-link" to="/activity">
-            View activity
+            View all
           </Link>
         </div>
         {activity.pending ??
-          (last ? (
-            <div className="mt-3">
-              <p className="font-medium text-[var(--text)]">{eventLabel(last)}</p>
-              <p className="meta">
-                {last.userAgent && `${deviceLabel(last.userAgent)} · `}
-                <Timestamp value={last.createdAt} />
-              </p>
-            </div>
+          (events.length > 0 ? (
+            <ul className="panel">
+              {events.map((ev) => (
+                <li key={ev.id} className="panel-row">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[var(--text)]">{eventLabel(ev)}</p>
+                    <p className="meta">
+                      {ev.userAgent && `${deviceLabel(ev.userAgent)} · `}
+                      <Timestamp value={ev.createdAt} />
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <p className="meta mt-3">No activity recorded.</p>
+            <p className="meta">No activity recorded.</p>
           ))}
       </section>
     </div>

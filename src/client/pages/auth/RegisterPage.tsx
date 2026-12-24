@@ -1,4 +1,3 @@
-import { UserPlus } from "@phosphor-icons/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
@@ -176,8 +175,7 @@ export function RegisterPage() {
           </div>
 
           <Button type="submit" variant="primary" className="w-full" disabled={loading}>
-            <UserPlus size={16} aria-hidden="true" />
-            <span>{loading ? "Creating account…" : "Create account"}</span>
+            {loading ? "Creating account…" : "Create account"}
           </Button>
         </form>
 

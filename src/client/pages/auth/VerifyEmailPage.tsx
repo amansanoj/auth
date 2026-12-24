@@ -1,4 +1,3 @@
-import { EnvelopeSimple } from "@phosphor-icons/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
@@ -110,8 +109,7 @@ export function VerifyEmailPage() {
                 />
               </div>
               <Button type="submit" variant="primary" className="w-full" disabled={resending}>
-                <EnvelopeSimple size={16} aria-hidden="true" />
-                <span>{resending ? "Sending…" : "Send verification email"}</span>
+                {resending ? "Sending…" : "Send verification email"}
               </Button>
               <Link to="/sign-in" className="form-link block text-center">
                 Back to sign in

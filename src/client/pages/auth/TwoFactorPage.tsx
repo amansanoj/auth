@@ -1,4 +1,3 @@
-import { ShieldCheck } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
@@ -81,8 +80,7 @@ export function TwoFactorPage() {
             className="w-full"
             disabled={loading || confirming}
           >
-            <ShieldCheck size={16} aria-hidden="true" />
-            <span>{loading || confirming ? "Verifying…" : "Verify"}</span>
+            {loading || confirming ? "Verifying…" : "Verify"}
           </Button>
         </form>
 

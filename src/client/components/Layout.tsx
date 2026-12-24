@@ -82,25 +82,16 @@ export function AuthShell({
   );
 }
 
-const groups = [
-  {
-    label: "Account",
-    items: [
-      { to: "/", label: "Overview", icon: House },
-      { to: "/profile", label: "Profile", icon: User },
-    ],
-  },
-  {
-    label: "Access",
-    items: [
-      { to: "/security", label: "Security", icon: ShieldCheck },
-      { to: "/sessions", label: "Sessions", icon: Devices },
-      { to: "/applications", label: "Applications", icon: AppWindow },
-      { to: "/activity", label: "Activity", icon: ClockCounterClockwise },
-    ],
-  },
-  { label: "Management", items: [{ to: "/admin", label: "Administration", icon: GearSix }] },
+const primaryNav = [
+  { to: "/", label: "Overview", icon: House },
+  { to: "/profile", label: "Profile", icon: User },
+  { to: "/security", label: "Security", icon: ShieldCheck },
+  { to: "/sessions", label: "Sessions", icon: Devices },
+  { to: "/applications", label: "Applications", icon: AppWindow },
+  { to: "/activity", label: "Activity", icon: ClockCounterClockwise },
 ];
+
+const adminNav = [{ to: "/admin", label: "Administration", icon: GearSix }];
 
 export function DashboardShell({
   user,
@@ -123,14 +114,26 @@ export function DashboardShell({
       setLeaving(false);
     }
   }
-  const visible = user.role === "admin" ? groups : groups.slice(0, 2);
-  const activeItem = visible.flatMap((g) => g.items).find((item) => item.to === pathname);
+  const isAdmin = user.role === "admin";
+  const allItems = isAdmin ? [...primaryNav, ...adminNav] : primaryNav;
+  const activeItem = allItems.find((item) => item.to === pathname);
   const navigation = (
     <div className="account-links">
-      {visible.map((group) => (
-        <div key={group.label}>
-          <p className="nav-group-label">{group.label}</p>
-          {group.items.map(({ icon: Icon, label, to }) => (
+      {primaryNav.map(({ icon: Icon, label, to }) => (
+        <Link
+          to={to}
+          key={to}
+          onClick={() => setOpen(false)}
+          aria-current={pathname === to ? "page" : undefined}
+        >
+          <Icon size={18} weight={pathname === to ? "fill" : "regular"} aria-hidden="true" />
+          {label}
+        </Link>
+      ))}
+      {isAdmin && (
+        <>
+          <hr className="nav-divider border-0" />
+          {adminNav.map(({ icon: Icon, label, to }) => (
             <Link
               to={to}
               key={to}
@@ -141,8 +144,8 @@ export function DashboardShell({
               {label}
             </Link>
           ))}
-        </div>
-      ))}
+        </>
+      )}
     </div>
   );
   return (

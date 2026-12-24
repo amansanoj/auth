@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Empty, PageHeader, Timestamp, useAccount } from "../../components/Account";
-import { Alert, ConfirmButton, Disclosure } from "../../components/ui";
+import { Alert, Badge, ConfirmButton, Disclosure } from "../../components/ui";
 import { SCOPE_LABELS } from "../../lib/permissions";
 
 interface GrantItem {
@@ -41,13 +41,15 @@ export function ApplicationsPage() {
                 here. <Link to="/docs/sessions-and-tokens">How application access works</Link>
               </Empty>
             ) : (
-              <div>
+              <div className="space-y-4">
                 <p className="section-label">Connected applications · {data.grants.length}</p>
                 {data.grants.map((g) => (
-                  <section key={g.id} className="mt-5 space-y-4">
-                    <div className="row-head">
-                      <div>
-                        <h2>{g.clientName || g.clientId}</h2>
+                  <section key={g.id} className="panel">
+                    <div className="panel-row">
+                      <div className="min-w-0">
+                        <h2 className="text-base font-semibold text-[var(--text)]">
+                          {g.clientName || g.clientId}
+                        </h2>
                         {g.createdAt && (
                           <p className="meta">
                             Authorized <Timestamp value={g.createdAt} short />
@@ -65,37 +67,49 @@ export function ApplicationsPage() {
                         Revoke
                       </ConfirmButton>
                     </div>
-                    <ul className="space-y-2 text-sm">
-                      {g.scopes.map((scope) => (
-                        <li key={scope} className="flex flex-wrap justify-between gap-2">
-                          <span>
-                            {SCOPE_LABELS[scope]?.description ?? "Application permission"}
-                          </span>
-                          <code className="meta">{scope}</code>
-                        </li>
-                      ))}
-                    </ul>
-                    {!g.scopes.length && <p className="meta">No permissions listed.</p>}
-                    <Disclosure label="Application details">
-                      <dl className="detail-grid">
-                        <dt>Client ID</dt>
-                        <dd>
-                          <code>{g.clientId}</code>
-                        </dd>
-                        {g.clientUri && (
-                          <>
-                            <dt>Website</dt>
-                            <dd>{g.clientUri}</dd>
-                          </>
-                        )}
-                        {g.resources.map((uri) => (
-                          <div className="contents" key={uri}>
-                            <dt>Resource</dt>
-                            <dd>{uri}</dd>
-                          </div>
+                    {g.scopes.length > 0 ? (
+                      <ul className="border-t border-[var(--hairline)] divide-y divide-[var(--hairline)]">
+                        {g.scopes.map((scope) => (
+                          <li key={scope} className="px-4 py-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm text-[var(--text)]">
+                                {SCOPE_LABELS[scope]?.description ?? "Application permission"}
+                              </span>
+                              {scope.endsWith(":write") && <Badge variant="secondary">Write</Badge>}
+                            </div>
+                            <code className="block mt-0.5 text-xs text-[var(--muted-foreground)]">
+                              {scope}
+                            </code>
+                          </li>
                         ))}
-                      </dl>
-                    </Disclosure>
+                      </ul>
+                    ) : (
+                      <p className="meta border-t border-[var(--hairline)] px-4 py-3">
+                        No permissions listed.
+                      </p>
+                    )}
+                    <div className="border-t border-[var(--hairline)] px-4 py-2.5">
+                      <Disclosure compact label="Application details">
+                        <dl className="detail-grid">
+                          <dt>Client ID</dt>
+                          <dd>
+                            <code>{g.clientId}</code>
+                          </dd>
+                          {g.clientUri && (
+                            <>
+                              <dt>Website</dt>
+                              <dd>{g.clientUri}</dd>
+                            </>
+                          )}
+                          {g.resources.map((uri) => (
+                            <div className="contents" key={uri}>
+                              <dt>Resource</dt>
+                              <dd>{uri}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </Disclosure>
+                    </div>
                   </section>
                 ))}
               </div>

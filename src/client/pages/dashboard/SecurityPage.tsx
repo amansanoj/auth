@@ -1,4 +1,4 @@
-import { Fingerprint, Key, PencilSimple, Plus, ShieldCheck, Trash } from "@phosphor-icons/react";
+import { Plus } from "@phosphor-icons/react";
 import QRCode from "qrcode";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { PageHeader, Timestamp } from "../../components/Account";
@@ -331,31 +331,26 @@ export function SecurityPage() {
         <Alert variant={status.type}>{status.text}</Alert>
       )}
       {/* Passkeys */}
-      <section className="min-w-0">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Fingerprint size={20} className="text-[var(--primary)]" aria-hidden="true" />
+      <section className="min-w-0 space-y-4">
+        <div className="row-head">
+          <div>
             <h2 className="text-lg font-semibold text-[var(--text)]">Passkeys</h2>
+            <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+              Use your fingerprint, face, device PIN or security key to sign in.
+            </p>
           </div>
-          <Badge variant="primary">{passkeys.length} registered</Badge>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setStatus(null);
+              setPanel("passkey");
+            }}
+          >
+            <Plus size={16} aria-hidden="true" />
+            Add passkey
+          </Button>
         </div>
-
-        <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-          Use your fingerprint, face, device PIN or security key to sign in. Give each passkey a
-          name you recognize.
-        </p>
-        <Button
-          type="button"
-          size="sm"
-          className="mt-4"
-          onClick={() => {
-            setStatus(null);
-            setPanel("passkey");
-          }}
-        >
-          <Plus size={17} aria-hidden="true" />
-          Add passkey
-        </Button>
         {!hasPassword && passkeys.length === 1 && (
           <p className="meta">Add another passkey before removing your only sign-in method.</p>
         )}
@@ -381,16 +376,16 @@ export function SecurityPage() {
             </Button>
           </form>
         </Modal>
-        {passkeys.length > 0 && (
-          <ul className="mt-4 divide-y divide-[var(--border)] rounded-[var(--radius)] border border-[var(--border)]">
+        {passkeys.length > 0 ? (
+          <ul className="panel">
             {passkeys.map((pk) => (
-              <li key={pk.id} className="flex flex-wrap items-center justify-between gap-3 p-3.5">
-                <div>
+              <li key={pk.id} className="panel-row flex-wrap">
+                <div className="min-w-0">
                   <p className="text-sm font-medium text-[var(--text)]">
                     {pk.name ?? "Unnamed passkey"}
                   </p>
-                  <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
-                    {pk.backedUp ? "Backed up" : "Not backed up"}
+                  <p className="meta mt-0.5">
+                    {pk.backedUp ? "Backed up" : "Device-bound"}
                     {pk.createdAt && (
                       <>
                         {" "}
@@ -410,8 +405,7 @@ export function SecurityPage() {
                       setRenameValue(pk.name ?? "");
                     }}
                   >
-                    <PencilSimple size={14} aria-hidden="true" />
-                    <span>Rename</span>
+                    Rename
                   </Button>
                   <ConfirmButton
                     type="button"
@@ -422,48 +416,48 @@ export function SecurityPage() {
                     description={`You will no longer be able to sign in with ${pk.name || "this passkey"}. This does not remove it from your device.`}
                     onConfirm={() => handleRemovePasskey(pk.id)}
                   >
-                    <Trash size={14} aria-hidden="true" />
-                    <span>Remove</span>
+                    Remove
                   </ConfirmButton>
                 </div>
               </li>
             ))}
           </ul>
+        ) : (
+          <p className="meta">No passkeys registered.</p>
         )}
       </section>
 
       {/* Two-Factor MFA */}
-      <section id="two-factor" className="min-w-0 scroll-mt-20">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ShieldCheck size={20} className="text-[var(--primary)]" aria-hidden="true" />
-            <h2 className="text-lg font-semibold text-[var(--text)]">Authenticator app</h2>
+      <section id="two-factor" className="min-w-0 scroll-mt-20 space-y-4">
+        <div className="row-head">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-lg font-semibold text-[var(--text)]">Authenticator app</h2>
+              <Badge variant={twoFactorEnabled ? "success" : "neutral"}>
+                {twoFactorEnabled ? "Enabled" : "Not set up"}
+              </Badge>
+            </div>
+            <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+              After entering your password, enter a six-digit code from your authenticator app or a
+              single-use recovery code.
+            </p>
           </div>
-          <Badge variant={twoFactorEnabled ? "success" : "neutral"}>
-            {twoFactorEnabled ? "Enabled" : "Disabled"}
-          </Badge>
+          {!twoFactorEnabled && !totpSetup && hasPassword && (
+            <Button
+              size="sm"
+              variant="outline"
+              type="button"
+              onClick={() => {
+                setPanel("setup");
+                setStatus(null);
+              }}
+            >
+              Set up authenticator
+            </Button>
+          )}
         </div>
-
-        <p className="meta mt-2">
-          After entering your password, enter a six-digit code from your authenticator app. A
-          single-use recovery code also works.
-        </p>
-        {!twoFactorEnabled && !totpSetup && hasPassword && (
-          <Button
-            className="mt-4"
-            size="sm"
-            variant="outline"
-            type="button"
-            onClick={() => {
-              setPanel("setup");
-              setStatus(null);
-            }}
-          >
-            Set up authenticator
-          </Button>
-        )}
         {!hasPassword && !twoFactorEnabled && (
-          <p className="meta mt-2">You need a password to set up an authenticator app.</p>
+          <p className="meta">You need a password to set up an authenticator app.</p>
         )}
         {panel === "setup" && !totpSetup && (
           <Modal
@@ -576,23 +570,21 @@ export function SecurityPage() {
         )}
 
         {twoFactorEnabled && (
-          <div className="mt-4 space-y-4">
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setStatus(null);
-                  setRegenModalOpen(true);
-                }}
-              >
-                Regenerate recovery codes
-              </Button>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setStatus(null);
+                setRegenModalOpen(true);
+              }}
+            >
+              Regenerate recovery codes
+            </Button>
+            <Button
+              type="button"
+              variant="destructive-outline"
               size="sm"
               onClick={() => {
                 setPanel("disable");
@@ -633,29 +625,29 @@ export function SecurityPage() {
 
       {/* Password */}
       <section className="min-w-0">
-        <div className="flex items-center gap-2">
-          <Key size={20} className="text-[var(--primary)]" aria-hidden="true" />
-          <h2 className="text-lg font-semibold text-[var(--text)]">Password</h2>
+        <div className="row-head">
+          <div>
+            <h2 className="text-lg font-semibold text-[var(--text)]">Password</h2>
+            <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+              {hasPassword
+                ? "Changing your password signs you out of other Auth sessions."
+                : "This account has no password configured."}
+            </p>
+          </div>
+          {hasPassword && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setPanel("password");
+                setStatus(null);
+              }}
+            >
+              Change password
+            </Button>
+          )}
         </div>
-        <p className="meta mt-2">
-          {hasPassword
-            ? "Changing your password signs you out of other Auth sessions."
-            : "This account has no password configured."}
-        </p>
-        {hasPassword && (
-          <Button
-            className="mt-4"
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setPanel("password");
-              setStatus(null);
-            }}
-          >
-            Change password
-          </Button>
-        )}
         <Modal
           open={panel === "password"}
           title="Change password"

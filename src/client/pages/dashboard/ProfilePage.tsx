@@ -1,4 +1,3 @@
-import { DownloadSimple, Trash } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader, useAccount } from "../../components/Account";
@@ -143,13 +142,13 @@ export function ProfilePage({
       {status && !deleteModalOpen && <Alert variant={status.type}>{status.text}</Alert>}
       {pending}
       <section className="min-w-0">
-        <h2 className="text-lg font-semibold text-[var(--text)]">Personal details</h2>
+        <h2 className="text-lg font-semibold text-[var(--text)]">Display name</h2>
         <form
           onSubmit={handleNameUpdate}
-          className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
+          className="mt-3 flex max-w-md flex-col gap-3 sm:flex-row sm:items-end"
         >
           <div className="flex-1 space-y-1.5">
-            <Label htmlFor="profile-name">Display name</Label>
+            <Label htmlFor="profile-name">Name</Label>
             <Input
               id="profile-name"
               autoComplete="name"
@@ -176,39 +175,45 @@ export function ProfilePage({
         </form>
       </section>
 
-      <section className="min-w-0">
+      <section className="min-w-0 space-y-3">
         <h2 className="text-lg font-semibold text-[var(--text)]">Primary email</h2>
-        <div className="row-head mt-3">
-          <div>
-            <p>{user.email}</p>
-            {data && (
-              <span className="meta">
-                {data.user.emailVerified ? "Verified" : "Verification pending"}
-              </span>
-            )}
+        <div className="panel">
+          <div className="panel-row">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-[var(--text)] truncate">{user.email}</p>
+              {data && (
+                <p className="meta mt-0.5 inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className={`status-dot ${data.user.emailVerified ? "bg-[var(--success)]" : "bg-[var(--warning)]"}`}
+                  />
+                  {data.user.emailVerified ? "Verified" : "Verification pending"}
+                </p>
+              )}
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              aria-expanded={changingEmail}
+              onClick={() => {
+                setChangingEmail(!changingEmail);
+                setNewEmail("");
+                setStatus(null);
+              }}
+            >
+              {changingEmail ? "Cancel" : "Change email"}
+            </Button>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            type="button"
-            aria-expanded={changingEmail}
-            onClick={() => {
-              setChangingEmail(!changingEmail);
-              setNewEmail("");
-              setStatus(null);
-            }}
-          >
-            {changingEmail ? "Cancel" : "Change email"}
-          </Button>
         </div>
         {changingEmail && (
-          <>
-            <p className="meta mt-3">
+          <div className="max-w-md pt-1">
+            <p className="meta">
               Confirm the change in your current inbox, then verify your new address.
             </p>
             <form
               onSubmit={handleEmailChange}
-              className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
+              className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end"
             >
               <div className="flex-1 space-y-1.5">
                 <Label htmlFor="profile-new-email">New email address</Label>
@@ -226,42 +231,46 @@ export function ProfilePage({
                 Request change
               </Button>
             </form>
-          </>
+          </div>
         )}
       </section>
 
       <section className="min-w-0">
-        <h2 className="text-lg font-semibold text-[var(--text)]">Data export</h2>
-        <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-          Download your identity profile, registered passkey metadata, connected applications, and
-          security activity as JSON. Secrets and credentials are never included.
-        </p>
-        <div className="mt-4">
-          <Button type="button" variant="outline" disabled={busy} onClick={handleExport}>
-            <DownloadSimple size={16} aria-hidden="true" />
-            <span>Export account data</span>
+        <div className="row-head">
+          <div>
+            <h2 className="text-lg font-semibold text-[var(--text)]">Data export</h2>
+            <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+              Download your identity profile, registered passkey metadata, connected applications,
+              and security activity as JSON. Secrets and credentials are never included.
+            </p>
+          </div>
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={handleExport}>
+            Export account data
           </Button>
         </div>
       </section>
 
       <section className="min-w-0">
-        <h2 className="text-lg font-semibold text-[var(--destructive)]">Delete account</h2>
-        <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-          Permanently deletes your Auth identity, passkeys, MFA configuration, sessions, and OAuth
-          grants. Data stored independently by relying applications is not automatically deleted.
-        </p>
-        <div className="mt-4">
+        <div className="row-head">
+          <div>
+            <h2 className="text-lg font-semibold text-[var(--destructive)]">Delete account</h2>
+            <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+              Permanently deletes your Auth identity, passkeys, MFA configuration, sessions, and
+              OAuth grants. Data stored independently by relying applications is not automatically
+              deleted.
+            </p>
+          </div>
           <Button
             type="button"
-            variant="destructive"
+            variant="destructive-outline"
+            size="sm"
             disabled={!data || busy}
             onClick={() => {
               setStatus(null);
               setDeleteModalOpen(true);
             }}
           >
-            <Trash size={16} aria-hidden="true" />
-            <span>Delete account</span>
+            Delete account
           </Button>
         </div>
       </section>

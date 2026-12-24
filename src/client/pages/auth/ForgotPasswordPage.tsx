@@ -1,4 +1,3 @@
-import { EnvelopeSimple } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
@@ -63,8 +62,7 @@ export function ForgotPasswordPage() {
               />
             </div>
             <Button type="submit" variant="primary" className="w-full" disabled={loading}>
-              <EnvelopeSimple size={16} aria-hidden="true" />
-              <span>{loading ? "Sending…" : "Send reset link"}</span>
+              {loading ? "Sending…" : "Send reset link"}
             </Button>
           </form>
         )}
