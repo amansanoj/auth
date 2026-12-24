@@ -441,6 +441,9 @@ export function createAuth(
             }
           }
         }
+        if (ctx.path === "/passkey/generate-register-options" && ctx.query && "name" in ctx.query) {
+          (ctx.query as Record<string, unknown>).name = undefined;
+        }
       }),
     },
     plugins: [
@@ -465,7 +468,7 @@ export function createAuth(
       }),
       passkey({
         rpID: parsedBase.hostname,
-        rpName: "Auth",
+        rpName: "Aman Sanoj",
         origin: parsedBase.origin,
       }),
       oauthProvider({

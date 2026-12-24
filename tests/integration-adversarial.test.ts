@@ -602,6 +602,22 @@ describe("Integration & Adversarial Security", () => {
       );
       expect(delAvatar.status).toBe(200);
 
+      // Passkey registration options use rpName "Aman Sanoj" and account email, never the device label query param
+      const passkeyOptsRes = await app.request(
+        "http://localhost:8787/api/auth/passkey/generate-register-options?name=iCloud+Keychain",
+        { headers: { cookie: ownerCookie } },
+        env,
+      );
+      expect(passkeyOptsRes.status).toBe(200);
+      const passkeyOpts = (await passkeyOptsRes.json()) as {
+        rp: { id?: string; name: string };
+        user: { name: string; displayName: string };
+      };
+      expect(passkeyOpts.rp.name).toBe("Aman Sanoj");
+      expect(passkeyOpts.user.name).toBe("owner-int@example.com");
+      expect(passkeyOpts.user.name).not.toBe("iCloud Keychain");
+      expect(passkeyOpts.user.displayName).not.toBe("iCloud Keychain");
+
       void getCapturedTestEmails;
     } finally {
       for (const id of createdUserIds) {
