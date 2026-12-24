@@ -393,8 +393,7 @@ dialog {
 }
 
 .account-content section + section {
-  border-top: 1px solid var(--hairline);
-  padding-block-start: 1.5rem;
+  padding-block-start: 0.25rem;
 }
 
 /* Grouped-list panel surfaces */
@@ -583,8 +582,7 @@ dialog:modal {
 }
 
 .page-head {
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid var(--hairline);
+  padding-bottom: 0.25rem;
 }
 
 .page-head > div:first-child,
@@ -605,8 +603,7 @@ dialog:modal {
   padding-block: 1.125rem;
 }
 
-.record + .record,
-.day-group + .day-group {
+.record + .record {
   border-top: 1px solid var(--hairline);
 }
 
