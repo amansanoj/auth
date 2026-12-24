@@ -42,5 +42,5 @@ export function useSignInContinuation() {
     navigate(sanitizeInternalRedirect(params.get("redirect")), { replace: true });
   }, [confirming, session, navigate, search]);
 
-  return { finish, confirming, sessionError };
+  return { finish, confirming, sessionError, session };
 }

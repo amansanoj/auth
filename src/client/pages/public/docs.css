@@ -53,8 +53,8 @@
   --color-fd-idea: var(--secondary);
 }
 /* Brand taxonomy and reading markers. Blue stays reserved for actions. */
-#nd-sidebar p:has(> .fd-page-tree-item-name),
-#nd-sidebar-mobile p:has(> .fd-page-tree-item-name),
+#nd-sidebar p,
+#nd-sidebar-mobile p,
 .prose :is(ul, ol) > li::marker {
   color: var(--brand-gold-ink);
 }

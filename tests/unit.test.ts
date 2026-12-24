@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
 import { drizzle } from "drizzle-orm/d1";
 import { getPlatformProxy } from "wrangler";
 import * as schema from "../src/db/schema";
@@ -240,6 +241,13 @@ describe("Unit: security & policy validators", () => {
     const oversized = new Uint8Array(MAX_AVATAR_BYTES + 1);
     oversized.set(png);
     expect(validateAvatarBytes(oversized)).toBeNull();
+
+    const realWebp = new Uint8Array(readFileSync("tests/fixtures/avatar-853.webp"));
+    expect(validateAvatarBytes(realWebp)?.contentType).toBe("image/webp");
+    const realPng = new Uint8Array(readFileSync("tests/fixtures/avatar.png"));
+    expect(validateAvatarBytes(realPng)?.contentType).toBe("image/png");
+    const realJpg = new Uint8Array(readFileSync("tests/fixtures/avatar.jpg"));
+    expect(validateAvatarBytes(realJpg)?.contentType).toBe("image/jpeg");
   });
 
   it("enforces 3-tier RBAC hierarchy and bounded platform settings", () => {

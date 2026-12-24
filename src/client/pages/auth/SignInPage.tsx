@@ -1,10 +1,11 @@
 import { Fingerprint } from "@phosphor-icons/react";
 import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
 import { Alert, Button, Input, Label } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
+import { sanitizeInternalRedirect } from "../../lib/redirect";
 import { PasswordInput } from "./PasswordInput";
 import { useSignInContinuation } from "./useSignInContinuation";
 
@@ -23,11 +24,14 @@ export function SignInPage() {
   const [ownerBootstrapAvailable, setOwnerBootstrapAvailable] = useState(false);
   const [ownerVerificationPending, setOwnerVerificationPending] = useState(false);
 
-  const { finish, confirming, sessionError } = useSignInContinuation();
+  const { finish, confirming, sessionError, session } = useSignInContinuation();
   const supportsPasskeys = Boolean(window.PublicKeyCredential && navigator.credentials?.get);
   const submitting = useRef(false);
   const busy = loading || passkeyLoading || confirming;
   const message = error ?? sessionError;
+
+  const params = new URLSearchParams(search);
+  const isOAuthFlow = params.has("client_id") && params.has("sig");
 
   useEffect(() => {
     fetch("/api/policy")
@@ -165,6 +169,18 @@ export function SignInPage() {
       setLoading(false);
     }
   };
+
+  if (
+    !confirming &&
+    !submitting.current &&
+    !state?.signedOut &&
+    !session.isPending &&
+    !session.isRefetching &&
+    session.data?.user &&
+    !isOAuthFlow
+  ) {
+    return <Navigate to={sanitizeInternalRedirect(params.get("redirect"))} replace />;
+  }
 
   return (
     <AuthShell title="Sign in">

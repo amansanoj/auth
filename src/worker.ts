@@ -73,7 +73,7 @@ export function createApp() {
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com",
-        "img-src 'self' data: https:",
+        "img-src 'self' data: blob: https:",
         "connect-src 'self' https://fonts.googleapis.com",
         "frame-ancestors 'none'",
         "base-uri 'self'",
@@ -203,7 +203,7 @@ export function createApp() {
     headers.set("Content-Type", obj.httpMetadata?.contentType ?? "application/octet-stream");
     headers.set("Cache-Control", "public, max-age=31536000, immutable");
     headers.set("X-Content-Type-Options", "nosniff");
-    return new Response(obj.body, { headers });
+    return new Response(await obj.arrayBuffer(), { headers });
   });
 
   // Server-verified OAuth consent context using Better Auth's signed query verification.

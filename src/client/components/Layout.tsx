@@ -134,7 +134,7 @@ export function DashboardShell({
     try {
       const result = await authClient.signOut();
       if (result.error) throw new Error();
-      navigate("/sign-in", { replace: true });
+      navigate("/sign-in", { replace: true, state: { signedOut: true } });
     } catch {
       setFailed(true);
       setLeaving(false);

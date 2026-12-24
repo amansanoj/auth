@@ -79,6 +79,30 @@ export async function checkDocs(origin: string) {
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       true,
     );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${origin}/docs`, { waitUntil: "networkidle" });
+    assert.equal(
+      await page.locator("#nd-sidebar a", { hasText: "Sign in" }).count(),
+      0,
+      "Docs sidebar must not contain a Sign in link",
+    );
+    const sidebarHeadingColor = await page
+      .locator("#nd-sidebar p")
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    const expectedGold = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--brand-gold-ink)";
+      document.body.appendChild(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    });
+    assert.equal(
+      sidebarHeadingColor,
+      expectedGold,
+      "Docs sidebar subheadings must use secondary gold (--brand-gold-ink)",
+    );
     assert.deepEqual(errors, []);
     console.log(
       `Verified ${pages.length} documentation pages, Markdown exports and keyboard search.`,

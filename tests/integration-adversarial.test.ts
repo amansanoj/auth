@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { getPlatformProxy } from "wrangler";
@@ -548,6 +549,58 @@ describe("Integration & Adversarial Security", () => {
         env,
       );
       expect(deleteAudit.status).toBe(404);
+
+      // Avatar upload (real 853x853 WebP), R2 delivery, replacement (PNG), and removal
+      const webpFile = new File([readFileSync("tests/fixtures/avatar-853.webp")], "avatar.webp", {
+        type: "image/webp",
+      });
+      const form1 = new FormData();
+      form1.append("file", webpFile);
+      const uploadWebp = await app.request(
+        "http://localhost:8787/api/account/avatar",
+        {
+          method: "POST",
+          headers: { cookie: ownerCookie, origin: "http://localhost:8787" },
+          body: form1,
+        },
+        env,
+      );
+      expect(uploadWebp.status).toBe(200);
+      const { image: webpUrl } = (await uploadWebp.json()) as { image: string };
+      expect(webpUrl).toMatch(/^http:\/\/localhost:8787\/api\/avatars\/.+\.webp$/);
+
+      const getAvatar = await app.request(webpUrl, {}, env);
+      expect(getAvatar.status).toBe(200);
+      expect(getAvatar.headers.get("content-type")).toBe("image/webp");
+      expect(getAvatar.headers.get("x-content-type-options")).toBe("nosniff");
+
+      // Replace with PNG and ensure old WebP key is removed
+      const pngFile = new File([readFileSync("tests/fixtures/avatar.png")], "avatar.png", {
+        type: "image/png",
+      });
+      const form2 = new FormData();
+      form2.append("file", pngFile);
+      const uploadPng = await app.request(
+        "http://localhost:8787/api/account/avatar",
+        {
+          method: "POST",
+          headers: { cookie: ownerCookie, origin: "http://localhost:8787" },
+          body: form2,
+        },
+        env,
+      );
+      expect(uploadPng.status).toBe(200);
+      const { image: pngUrl } = (await uploadPng.json()) as { image: string };
+      expect(pngUrl).toMatch(/\.png$/);
+      const oldAvatar = await app.request(webpUrl, {}, env);
+      expect(oldAvatar.status).toBe(404);
+
+      const delAvatar = await app.request(
+        "http://localhost:8787/api/account/avatar",
+        { method: "DELETE", headers: { cookie: ownerCookie, origin: "http://localhost:8787" } },
+        env,
+      );
+      expect(delAvatar.status).toBe(200);
 
       void getCapturedTestEmails;
     } finally {

@@ -101,7 +101,6 @@ export function DocsPage() {
             ),
           }}
           slots={{ actions: compact ? () => null : DocsActions }}
-          links={[{ text: "Sign in", url: "/sign-in" }]}
         >
           {page ? (
             <Article

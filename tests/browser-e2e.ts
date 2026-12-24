@@ -321,6 +321,58 @@ try {
     // The virtual device auto-approves all autofill requests. Disconnect it
     // before choosing a password on this same account.
     await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
+    // Signed-in user visiting /sign-in must redirect to /
+    await page.goto(`${BASE_URL}/sign-in`, { waitUntil: "networkidle" });
+    await page.getByRole("navigation", { name: "Account sections" }).waitFor({ timeout: 10000 });
+    assert.equal(new URL(page.url()).pathname, "/");
+
+    // Real 853x853 WebP profile picture upload, interactive crop/drag, reload persistence, and removal
+    await page.goto(`${BASE_URL}/profile`, { waitUntil: "networkidle" });
+    await page
+      .locator('input[type="file"][aria-label="Choose profile picture"]')
+      .setInputFiles("tests/fixtures/avatar-853.webp");
+    const cropCanvas = page.locator('canvas[aria-label="Profile picture crop preview"]');
+    await cropCanvas.waitFor({ timeout: 10000 });
+    await page.locator("#avatar-zoom").fill("1.5");
+    const box = await cropCanvas.boundingBox();
+    if (box) {
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2 - 15);
+      await page.mouse.up();
+    }
+    const avatarSave = page.waitForResponse(
+      (res) => res.url() === `${BASE_URL}/api/account/avatar` && res.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "Save picture" }).click();
+    assert.equal((await avatarSave).status(), 200);
+    await page.reload({ waitUntil: "networkidle" });
+    const profileImg = page.locator('img[alt="E2E Owner"]').first();
+    await profileImg.waitFor({ timeout: 10000 });
+    assert.ok(
+      await profileImg.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0),
+      "Uploaded WebP avatar must render after page reload",
+    );
+    await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
+    assert.ok(
+      await page
+        .locator('img[alt="E2E Owner"]')
+        .first()
+        .evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0),
+      "Uploaded avatar must render on Overview",
+    );
+    await page.goto(`${BASE_URL}/admin/users`, { waitUntil: "networkidle" });
+    assert.ok(
+      await page
+        .locator('img[alt="E2E Owner"]')
+        .first()
+        .evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0),
+      "Uploaded avatar must render in Admin Users directory",
+    );
+    await page.goto(`${BASE_URL}/profile`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await page.locator('img[alt="E2E Owner"]').waitFor({ state: "detached", timeout: 10000 });
+
     await page.goto(`${BASE_URL}/admin/resources`);
     await page.getByText("Parts MCP", { exact: true }).waitFor();
     await page.goto(`${BASE_URL}/admin/clients`);
