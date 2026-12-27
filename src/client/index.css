@@ -188,6 +188,20 @@
   color: var(--brand-gold-ink);
 }
 
+/* High-contrast active indicator for Fumadocs' ThemeSwitch in both themes */
+[data-theme-toggle] button {
+  transition: background-color 150ms var(--ease-brand), color 150ms var(--ease-brand);
+}
+
+[data-theme-toggle] button:not(.bg-fd-accent):hover {
+  color: var(--color-fd-foreground);
+}
+
+[data-theme-toggle] .bg-fd-accent {
+  background-color: var(--color-fd-primary);
+  color: var(--color-fd-primary-foreground);
+}
+
 .prose blockquote {
   border-inline-start: 2px solid var(--secondary);
 }

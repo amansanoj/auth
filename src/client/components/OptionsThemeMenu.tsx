@@ -66,7 +66,7 @@ export function OptionsThemeMenu() {
                   {index !== -1 && (
                     <span
                       aria-hidden="true"
-                      className="absolute top-0.5 start-0.5 size-7 rounded-full bg-fd-background shadow-sm ring-1 ring-fd-border translate-x-[calc(var(--index)*100%)] rtl:-translate-x-[calc(var(--index)*100%)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                      className="absolute top-0.5 start-0.5 size-7 rounded-full bg-fd-primary shadow-sm translate-x-[calc(var(--index)*100%)] rtl:-translate-x-[calc(var(--index)*100%)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                       style={{ "--index": index } as React.CSSProperties}
                     />
                   )}
@@ -75,10 +75,10 @@ export function OptionsThemeMenu() {
                       key={key}
                       value={key}
                       aria-label={labels[key]}
-                      className={`relative flex size-7 items-center justify-center rounded-full outline-hidden transition-colors duration-150 hover:text-fd-foreground focus-visible:ring-2 focus-visible:ring-fd-ring data-highlighted:text-fd-foreground [&_svg]:size-3.5 cursor-pointer ${
+                      className={`relative flex size-7 items-center justify-center rounded-full outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-fd-ring [&_svg]:size-3.5 cursor-pointer ${
                         key === theme
-                          ? "text-fd-foreground"
-                          : "text-fd-muted-foreground data-highlighted:bg-fd-accent"
+                          ? "text-fd-primary-foreground hover:text-fd-primary-foreground data-highlighted:text-fd-primary-foreground"
+                          : "text-fd-muted-foreground hover:text-fd-foreground data-highlighted:bg-fd-accent data-highlighted:text-fd-foreground"
                       }`}
                       onClick={(e) => onPick(e, turn)}
                     >
