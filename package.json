@@ -8,6 +8,7 @@
     "dev": "bun run docs:build && vite",
     "build": "bun run docs:build && vite build && vite build --ssr src/client/entry-prerender.tsx --outDir dist/ssr && bun scripts/prerender-docs.ts",
     "docs:build": "bun scripts/build-docs.ts",
+    "bones:build": "bun scripts/build-bones.ts",
     "preview": "bunx wrangler dev",
     "deploy": "bun run build && bunx wrangler deploy",
     "typecheck": "tsc --noEmit",
@@ -26,6 +27,7 @@
     "@simplewebauthn/browser": "13.3.0",
     "@types/mdx": "^2.0.14",
     "better-auth": "1.7.31",
+    "boneyard-js": "^1.10.0",
     "drizzle-orm": "^0.45.1",
     "fumadocs-core": "17.0.4",
     "fumadocs-ui": "17.0.4",
@@ -38,6 +40,7 @@
     "react-router-dom": "^7.5.3",
     "rehype-slug": "^6.0.0",
     "remark-gfm": "^4.0.1",
+    "simple-icons": "^16.42.0",
     "zod": "^4.6.6"
   },
   "devDependencies": {

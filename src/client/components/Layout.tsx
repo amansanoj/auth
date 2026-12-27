@@ -1,9 +1,10 @@
-import { BookOpen, GithubLogo } from "@phosphor-icons/react";
+import { BookOpen } from "@phosphor-icons/react";
 import { RootProvider } from "fumadocs-ui/provider/base";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FUMADOCS_THEME_CONFIG } from "../lib/fumadocs-framework";
 import { AccountShell } from "./AccountShell";
+import { BrandIcon } from "./BrandIcon";
 import { BrandLockup } from "./BrandLogo";
 import { OptionsThemeMenu } from "./OptionsThemeMenu";
 
@@ -42,7 +43,7 @@ function Frame({ children }: { children: ReactNode }) {
                 title="GitHub"
                 className="inline-flex size-7.5 items-center justify-center rounded-md text-fd-muted-foreground transition-colors duration-150 hover:bg-fd-accent hover:text-fd-accent-foreground"
               >
-                <GithubLogo size={16} weight="regular" aria-hidden="true" />
+                <BrandIcon brand="github" size={16} />
               </a>
               <OptionsThemeMenu />
             </div>

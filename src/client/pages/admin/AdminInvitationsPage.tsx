@@ -1,3 +1,4 @@
+import { Skeleton } from "boneyard-js/react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Timestamp } from "../../components/Account";
 import {
@@ -8,7 +9,6 @@ import {
   CopyButton,
   Input,
   Label,
-  PanelSkeleton,
   Select,
 } from "../../components/ui";
 import { AdminLayout } from "./AdminLayout";
@@ -139,46 +139,47 @@ export function AdminInvitationsPage({ actorRole }: { actorRole: string }) {
           </div>
         )}
 
-        {loading ? (
-          <PanelSkeleton rows={3} />
-        ) : invites.length === 0 ? (
-          <p className="meta">No invitations issued.</p>
-        ) : (
-          <ul className="panel">
-            {invites.map((inv) => {
-              const expired = !inv.usedAt && Date.parse(inv.expiresAt) <= Date.now();
-              return (
-                <li key={inv.id} className="panel-row flex-wrap">
-                  <div className="min-w-0">
-                    <p className="font-mono text-xs font-medium text-[var(--text)] truncate">
-                      {inv.email}
-                    </p>
-                    <p className="meta">
-                      Role: {inv.role}, expires <Timestamp value={inv.expiresAt} />
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant={inv.usedAt ? "neutral" : expired ? "neutral" : "primary"}>
-                      {inv.usedAt ? "Used" : expired ? "Expired" : "Pending"}
-                    </Badge>
-                    {!inv.usedAt && (
-                      <ConfirmButton
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        action="Revoke invitation"
-                        description={`Revoke the invitation for ${inv.email}?`}
-                        onConfirm={() => revokeInvite(inv.id)}
-                      >
-                        Revoke
-                      </ConfirmButton>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <Skeleton name="admin-invitations" loading={loading}>
+          {!loading &&
+            (invites.length === 0 ? (
+              <p className="meta">No invitations issued.</p>
+            ) : (
+              <ul className="panel">
+                {invites.map((inv) => {
+                  const expired = !inv.usedAt && Date.parse(inv.expiresAt) <= Date.now();
+                  return (
+                    <li key={inv.id} className="panel-row flex-wrap">
+                      <div className="min-w-0">
+                        <p className="font-mono text-xs font-medium text-[var(--text)] truncate">
+                          {inv.email}
+                        </p>
+                        <p className="meta">
+                          Role: {inv.role}, expires <Timestamp value={inv.expiresAt} />
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={inv.usedAt ? "neutral" : expired ? "neutral" : "primary"}>
+                          {inv.usedAt ? "Used" : expired ? "Expired" : "Pending"}
+                        </Badge>
+                        {!inv.usedAt && (
+                          <ConfirmButton
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            action="Revoke invitation"
+                            description={`Revoke the invitation for ${inv.email}?`}
+                            onConfirm={() => revokeInvite(inv.id)}
+                          >
+                            Revoke
+                          </ConfirmButton>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ))}
+        </Skeleton>
       </div>
     </AdminLayout>
   );

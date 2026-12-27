@@ -1,15 +1,7 @@
 import { Plus } from "@phosphor-icons/react";
+import { Skeleton } from "boneyard-js/react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Badge,
-  Button,
-  ConfirmButton,
-  Input,
-  Label,
-  Modal,
-  PanelSkeleton,
-} from "../../components/ui";
+import { Alert, Badge, Button, ConfirmButton, Input, Label, Modal } from "../../components/ui";
 import { AdminLayout } from "./AdminLayout";
 
 interface ResourceRow {
@@ -167,68 +159,74 @@ export function AdminResourcesPage() {
     >
       <div className="space-y-4">
         {status && !modalOpen && <Alert variant={status.type}>{status.text}</Alert>}
-        {loading ? (
-          <PanelSkeleton rows={3} />
-        ) : resources.length === 0 ? (
-          <p className="meta">No protected resources registered.</p>
-        ) : (
-          <ul className="panel">
-            {resources.map((r) => (
-              <li key={r.id} className="panel-row flex-col items-stretch gap-2.5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-[var(--text)]">{r.name}</p>
-                      {r.disabled && <Badge variant="destructive">Disabled</Badge>}
-                      <Badge variant="neutral">{r.accessTokenTtl ?? 900}s TTL</Badge>
+        <Skeleton name="admin-resources" loading={loading}>
+          {!loading &&
+            (resources.length === 0 ? (
+              <p className="meta">No protected resources registered.</p>
+            ) : (
+              <ul className="panel">
+                {resources.map((r) => (
+                  <li key={r.id} className="panel-row flex-col items-stretch gap-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-[var(--text)]">{r.name}</p>
+                          {r.disabled && <Badge variant="destructive">Disabled</Badge>}
+                          <Badge variant="neutral">{r.accessTokenTtl ?? 900}s TTL</Badge>
+                        </div>
+                        <p className="mt-0.5 font-mono text-xs text-[var(--muted-foreground)] break-all">
+                          {r.identifier}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEdit(r)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void toggleDisabled(r)}
+                        >
+                          {r.disabled ? "Enable" : "Disable"}
+                        </Button>
+                        <ConfirmButton
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          action="Delete resource"
+                          description={`Remove ${r.name}? Clients will no longer receive audience-bound tokens for ${r.identifier}.`}
+                          onConfirm={() => deleteResource(r.id)}
+                        >
+                          Delete
+                        </ConfirmButton>
+                      </div>
                     </div>
-                    <p className="mt-0.5 font-mono text-xs text-[var(--muted-foreground)] break-all">
-                      {r.identifier}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => openEdit(r)}>
-                      Edit
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void toggleDisabled(r)}
-                    >
-                      {r.disabled ? "Enable" : "Disable"}
-                    </Button>
-                    <ConfirmButton
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      action="Delete resource"
-                      description={`Remove ${r.name}? Clients will no longer receive audience-bound tokens for ${r.identifier}.`}
-                      onConfirm={() => deleteResource(r.id)}
-                    >
-                      Delete
-                    </ConfirmButton>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {r.allowedScopes.map((s) => (
-                    <code key={s} className="scope-chip">
-                      {s}
-                    </code>
-                  ))}
-                </div>
-                {r.clientIds.length > 0 && (
-                  <p className="meta">
-                    Authorized clients:{" "}
-                    {r.clientIds
-                      .map((cid) => clients.find((c) => c.clientId === cid)?.name ?? cid)
-                      .join(", ")}
-                  </p>
-                )}
-              </li>
+                    <div className="flex flex-wrap gap-1.5">
+                      {r.allowedScopes.map((s) => (
+                        <code key={s} className="scope-chip">
+                          {s}
+                        </code>
+                      ))}
+                    </div>
+                    {r.clientIds.length > 0 && (
+                      <p className="meta">
+                        Authorized clients:{" "}
+                        {r.clientIds
+                          .map((cid) => clients.find((c) => c.clientId === cid)?.name ?? cid)
+                          .join(", ")}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
             ))}
-          </ul>
-        )}
+        </Skeleton>
       </div>
 
       <Modal

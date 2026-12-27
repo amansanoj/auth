@@ -1,3 +1,4 @@
+import { Skeleton } from "boneyard-js/react";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
@@ -96,12 +97,15 @@ function ConsentRequest({ search, retry }: { search: string; retry: () => void }
       </AuthShell>
     );
   }
-  if (!context)
+  if (!context) {
     return (
       <AuthShell title="Authorize application">
-        <output>Checking the request…</output>
+        <Skeleton name="oauth-consent" loading>
+          {null}
+        </Skeleton>
       </AuthShell>
     );
+  }
 
   const { client, scopes, resources } = context;
   const identityScopes = scopes.filter(
@@ -128,70 +132,72 @@ function ConsentRequest({ search, retry }: { search: string; retry: () => void }
 
   return (
     <AuthShell title="Authorize application">
-      <div className="space-y-5 text-sm [overflow-wrap:anywhere]">
-        <div className="border-b border-[var(--hairline)] pb-4 space-y-1">
-          <p className="text-sm text-[var(--text)]">
-            <strong>
-              <bdi>{client.name || client.clientId}</bdi>
-            </strong>{" "}
-            requests access to your account.
+      <Skeleton name="oauth-consent" loading={false}>
+        <div className="space-y-5 text-sm [overflow-wrap:anywhere]">
+          <div className="border-b border-[var(--hairline)] pb-4 space-y-1">
+            <p className="text-sm text-[var(--text)]">
+              <strong>
+                <bdi>{client.name || client.clientId}</bdi>
+              </strong>{" "}
+              requests access to your account.
+            </p>
+            {client.uri && (
+              <p className="font-mono text-xs text-[var(--muted-foreground)]">
+                <bdi>{client.uri}</bdi>
+              </p>
+            )}
+            {client.name && (
+              <p className="font-mono text-xs text-[var(--muted-foreground)]">
+                Client ID: <bdi>{client.clientId}</bdi>
+              </p>
+            )}
+          </div>
+          {resources.length > 0 && (
+            <div className="space-y-2">
+              <h2 className="section-label">Protected resources</h2>
+              <ul className="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
+                {resources.map((resource) => (
+                  <li key={resource} className="py-2.5 font-mono text-xs text-[var(--text)]">
+                    <bdi>{resource}</bdi>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {identityScopes.length > 0 && (
+            <div className="space-y-2">
+              <h2 className="section-label">Account identity</h2>
+              <ul className="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
+                {identityScopes.map(renderScopeRow)}
+              </ul>
+            </div>
+          )}
+          {appScopes.length > 0 && (
+            <div className="space-y-2">
+              <h2 className="section-label">Application permissions</h2>
+              <ul className="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
+                {appScopes.map(renderScopeRow)}
+              </ul>
+            </div>
+          )}
+          <p className="text-xs text-[var(--muted-foreground)]">
+            Approving grants the permissions above. You can revoke access later in Applications.
           </p>
-          {client.uri && (
-            <p className="font-mono text-xs text-[var(--muted-foreground)]">
-              <bdi>{client.uri}</bdi>
-            </p>
-          )}
-          {client.name && (
-            <p className="font-mono text-xs text-[var(--muted-foreground)]">
-              Client ID: <bdi>{client.clientId}</bdi>
-            </p>
-          )}
+          <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleDecision(false)}
+              disabled={!!decision}
+            >
+              {decision === "deny" ? "Denying…" : "Deny"}
+            </Button>
+            <Button type="button" onClick={() => handleDecision(true)} disabled={!!decision}>
+              {decision === "approve" ? "Approving…" : "Approve"}
+            </Button>
+          </div>
         </div>
-        {resources.length > 0 && (
-          <div className="space-y-2">
-            <h2 className="section-label">Protected resources</h2>
-            <ul className="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
-              {resources.map((resource) => (
-                <li key={resource} className="py-2.5 font-mono text-xs text-[var(--text)]">
-                  <bdi>{resource}</bdi>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {identityScopes.length > 0 && (
-          <div className="space-y-2">
-            <h2 className="section-label">Account identity</h2>
-            <ul className="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
-              {identityScopes.map(renderScopeRow)}
-            </ul>
-          </div>
-        )}
-        {appScopes.length > 0 && (
-          <div className="space-y-2">
-            <h2 className="section-label">Application permissions</h2>
-            <ul className="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
-              {appScopes.map(renderScopeRow)}
-            </ul>
-          </div>
-        )}
-        <p className="text-xs text-[var(--muted-foreground)]">
-          Approving grants the permissions above. You can revoke access later in Applications.
-        </p>
-        <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => handleDecision(false)}
-            disabled={!!decision}
-          >
-            {decision === "deny" ? "Denying…" : "Deny"}
-          </Button>
-          <Button type="button" onClick={() => handleDecision(true)} disabled={!!decision}>
-            {decision === "approve" ? "Approving…" : "Approve"}
-          </Button>
-        </div>
-      </div>
+      </Skeleton>
     </AuthShell>
   );
 }

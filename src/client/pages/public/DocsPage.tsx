@@ -7,7 +7,6 @@ import {
   Database,
   FileText,
   Fingerprint,
-  GithubLogo,
   Key,
   Lock,
   PlugsConnected,
@@ -35,6 +34,7 @@ import Markdown from "react-markdown";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
+import { BrandIcon } from "../../components/BrandIcon";
 import { BrandLockup } from "../../components/BrandLogo";
 import pages from "../../generated/docs-data.json";
 import { FUMADOCS_THEME_CONFIG, fumadocsFramework } from "../../lib/fumadocs-framework";
@@ -118,7 +118,7 @@ export function DocsPage() {
               type: "icon",
               label: "GitHub",
               text: "GitHub",
-              icon: <GithubLogo size={16} weight="regular" />,
+              icon: <BrandIcon brand="github" size={16} />,
               url: "https://github.com/amansanoj/auth",
               external: true,
             },

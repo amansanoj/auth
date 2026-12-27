@@ -1,3 +1,4 @@
+import { Skeleton } from "boneyard-js/react";
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from "react";
 import {
   BrowserRouter,
@@ -10,8 +11,9 @@ import {
 } from "react-router-dom";
 import { AuthShell, DashboardShell } from "./components/Layout";
 import { ReauthProvider } from "./components/ReauthProvider";
-import { Alert, Button, ButtonLink, PanelSkeleton } from "./components/ui";
+import { Alert, Button, ButtonLink } from "./components/ui";
 import { authClient } from "./lib/auth-client";
+import { routeBoneName } from "./lib/boneyard";
 import { ConsentPage } from "./pages/auth/ConsentPage";
 import { ErrorPage } from "./pages/auth/ErrorPage";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
@@ -197,7 +199,13 @@ function AuthenticatedApp() {
   return (
     <ReauthProvider>
       <DashboardShell user={user}>
-        <Suspense fallback={<PanelSkeleton rows={3} />}>
+        <Suspense
+          fallback={
+            <Skeleton name={routeBoneName(location.pathname)} loading>
+              {null}
+            </Skeleton>
+          }
+        >
           <Routes>
             <Route path="/" element={<OverviewPage />} />
             <Route

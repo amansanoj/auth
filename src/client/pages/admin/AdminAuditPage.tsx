@@ -1,7 +1,8 @@
 import { CaretRight } from "@phosphor-icons/react";
+import { Skeleton } from "boneyard-js/react";
 import { useCallback, useEffect, useState } from "react";
 import { Timestamp } from "../../components/Account";
-import { Alert, Badge, Button, Input, Modal, PanelSkeleton, Select } from "../../components/ui";
+import { Alert, Badge, Button, Input, Modal, Select } from "../../components/ui";
 import { networkLabel } from "../../lib/presentation";
 import { AdminLayout } from "./AdminLayout";
 
@@ -105,51 +106,54 @@ export function AdminAuditPage() {
           </Select>
         </div>
 
-        {loading ? (
-          <PanelSkeleton rows={3} />
-        ) : pageRows.length === 0 ? (
-          <p className="meta">No audit events match the current filter.</p>
-        ) : (
-          <ul className="panel">
-            {pageRows.map((entry) => (
-              <li key={entry.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelectedEntry(entry)}
-                  className="panel-link"
-                >
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <code className="text-xs font-medium text-[var(--text)]">{entry.action}</code>
-                      {entry.targetLabel && (
-                        <span className="text-sm text-[var(--text)] truncate">
-                          {entry.targetLabel}
+        <Skeleton name="admin-audit" loading={loading && !error}>
+          {!loading &&
+            (pageRows.length === 0 ? (
+              <p className="meta">No audit events match the current filter.</p>
+            ) : (
+              <ul className="panel">
+                {pageRows.map((entry) => (
+                  <li key={entry.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEntry(entry)}
+                      className="panel-link"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <code className="text-xs font-medium text-[var(--text)]">
+                            {entry.action}
+                          </code>
+                          {entry.targetLabel && (
+                            <span className="text-sm text-[var(--text)] truncate">
+                              {entry.targetLabel}
+                            </span>
+                          )}
+                          {entry.outcome !== "success" && (
+                            <Badge variant="destructive">{entry.outcome}</Badge>
+                          )}
+                        </div>
+                        <p className="meta truncate">
+                          Actor: {entry.actorEmail ?? "System"}
+                          {entry.actorRole ? ` (${entry.actorRole})` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="meta">
+                          <Timestamp value={entry.createdAt} />
                         </span>
-                      )}
-                      {entry.outcome !== "success" && (
-                        <Badge variant="destructive">{entry.outcome}</Badge>
-                      )}
-                    </div>
-                    <p className="meta truncate">
-                      Actor: {entry.actorEmail ?? "System"}
-                      {entry.actorRole ? ` (${entry.actorRole})` : ""}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="meta">
-                      <Timestamp value={entry.createdAt} />
-                    </span>
-                    <CaretRight
-                      size={14}
-                      className="text-[var(--muted-foreground)] shrink-0"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </button>
-              </li>
+                        <CaretRight
+                          size={14}
+                          className="text-[var(--muted-foreground)] shrink-0"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             ))}
-          </ul>
-        )}
+        </Skeleton>
 
         {(offset > 0 || hasMore) && (
           <div className="flex justify-between">

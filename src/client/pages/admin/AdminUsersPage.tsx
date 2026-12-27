@@ -1,17 +1,9 @@
 import { CaretRight, Plus } from "@phosphor-icons/react";
+import { Skeleton } from "boneyard-js/react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Avatar } from "../../components/Avatar";
-import {
-  Alert,
-  Badge,
-  Button,
-  Input,
-  Label,
-  Modal,
-  PanelSkeleton,
-  Select,
-} from "../../components/ui";
+import { Alert, Badge, Button, Input, Label, Modal, Select } from "../../components/ui";
 import { PasswordInput } from "../auth/PasswordInput";
 import { AdminLayout } from "./AdminLayout";
 
@@ -164,47 +156,50 @@ export function AdminUsersPage({ actorRole }: { actorRole: string }) {
           </Select>
         </div>
 
-        {loading ? (
-          <PanelSkeleton rows={3} />
-        ) : users.length === 0 ? (
-          <p className="meta">No users match the current filter.</p>
-        ) : (
-          <ul className="panel">
-            {users.map((u) => (
-              <li key={u.id} className="border-t first:border-t-0 border-[var(--hairline)]">
-                <Link to={`/admin/users/${u.id}`} className="panel-link">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Avatar
-                      name={u.name}
-                      email={u.email}
-                      image={u.image}
-                      size="sm"
-                      privileged={u.role === "admin" || u.role === "manager"}
-                    />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-medium text-[var(--text)] truncate">{u.name}</p>
-                        {u.role !== "user" && (
-                          <Badge variant="secondary">
-                            {u.role === "admin" ? "Admin" : "Manager"}
-                          </Badge>
-                        )}
-                        {u.banned && <Badge variant="destructive">Suspended</Badge>}
-                        {!u.emailVerified && <Badge variant="neutral">Unverified</Badge>}
+        <Skeleton name="admin-users" loading={loading && !error}>
+          {!loading &&
+            (users.length === 0 ? (
+              <p className="meta">No users match the current filter.</p>
+            ) : (
+              <ul className="panel">
+                {users.map((u) => (
+                  <li key={u.id} className="border-t first:border-t-0 border-[var(--hairline)]">
+                    <Link to={`/admin/users/${u.id}`} className="panel-link">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Avatar
+                          name={u.name}
+                          email={u.email}
+                          image={u.image}
+                          size="sm"
+                          privileged={u.role === "admin" || u.role === "manager"}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-medium text-[var(--text)] truncate">
+                              {u.name}
+                            </p>
+                            {u.role !== "user" && (
+                              <Badge variant="secondary">
+                                {u.role === "admin" ? "Admin" : "Manager"}
+                              </Badge>
+                            )}
+                            {u.banned && <Badge variant="destructive">Suspended</Badge>}
+                            {!u.emailVerified && <Badge variant="neutral">Unverified</Badge>}
+                          </div>
+                          <p className="meta truncate">{u.email}</p>
+                        </div>
                       </div>
-                      <p className="meta truncate">{u.email}</p>
-                    </div>
-                  </div>
-                  <CaretRight
-                    size={16}
-                    className="text-[var(--muted-foreground)] shrink-0"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </li>
+                      <CaretRight
+                        size={16}
+                        className="text-[var(--muted-foreground)] shrink-0"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             ))}
-          </ul>
-        )}
+        </Skeleton>
 
         {(offset > 0 || offset + limit < total) && (
           <div className="flex items-center justify-between">

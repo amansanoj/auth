@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { dateLabel } from "../lib/presentation";
-import { Alert, Button, PanelSkeleton } from "./ui";
+import { Alert, Button } from "./ui";
 
 export function PageHeader({
   title,
@@ -54,15 +54,14 @@ export function useAccount<T>(path: string) {
       });
     return () => controller.abort();
   }, [path, refresh]);
-  const pending = error ? (
+  const loading = !data && !error;
+  const errorAlert = error ? (
     <Alert variant="destructive">
       {error}
       <Button type="button" variant="outline" size="sm" className="mt-2 block" onClick={reload}>
         Try again
       </Button>
     </Alert>
-  ) : !data ? (
-    <PanelSkeleton rows={3} />
   ) : null;
-  return { data, reload, pending };
+  return { data, loading, error, errorAlert, reload };
 }

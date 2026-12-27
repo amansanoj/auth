@@ -8,7 +8,6 @@ import {
   Devices,
   EnvelopeSimple,
   GearSix,
-  GithubLogo,
   House,
   Key,
   ShieldCheck,
@@ -26,6 +25,7 @@ import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { authClient } from "../lib/auth-client";
 import { FUMADOCS_THEME_CONFIG, fumadocsFramework } from "../lib/fumadocs-framework";
+import { BrandIcon } from "./BrandIcon";
 import { BrandLockup } from "./BrandLogo";
 import { Alert } from "./ui";
 
@@ -214,7 +214,7 @@ export function AccountShell({
               type: "icon",
               label: "GitHub",
               text: "GitHub",
-              icon: <GithubLogo size={16} weight="regular" />,
+              icon: <BrandIcon brand="github" size={16} />,
               url: "https://github.com/amansanoj/auth",
               external: true,
             },

@@ -1,4 +1,5 @@
 import { Plus } from "@phosphor-icons/react";
+import { Skeleton } from "boneyard-js/react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import {
   Alert,
@@ -10,7 +11,6 @@ import {
   Input,
   Label,
   Modal,
-  PanelSkeleton,
   Select,
   Textarea,
 } from "../../components/ui";
@@ -238,95 +238,101 @@ export function AdminClientsPage() {
     >
       <div className="space-y-4">
         {status && !modalOpen && <Alert variant={status.type}>{status.text}</Alert>}
-        {loading ? (
-          <PanelSkeleton rows={3} />
-        ) : clients.length === 0 ? (
-          <p className="meta">No OAuth clients registered.</p>
-        ) : (
-          <ul className="panel">
-            {clients.map((cl) => (
-              <li key={cl.id} className="panel-row flex-col items-stretch gap-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-[var(--text)]">
-                        {cl.name ?? cl.clientId}
-                      </p>
-                      <Badge variant="neutral">
-                        {cl.tokenEndpointAuthMethod === "none" ? "Public" : "Confidential"}
-                      </Badge>
-                      {cl.disabled && <Badge variant="destructive">Disabled</Badge>}
-                    </div>
-                    <p className="font-mono text-xs text-[var(--muted-foreground)] break-all">
-                      {cl.clientId}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => openEdit(cl)}>
-                      Edit
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void toggleDisabled(cl)}
-                    >
-                      {cl.disabled ? "Enable" : "Disable"}
-                    </Button>
-                    {cl.tokenEndpointAuthMethod !== "none" && (
-                      <ConfirmButton
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        action="Rotate secret"
-                        description={`The current secret for ${cl.name ?? cl.clientId} will stop working immediately.`}
-                        onConfirm={() => rotateSecret(cl.clientId)}
-                      >
-                        Rotate secret
-                      </ConfirmButton>
-                    )}
-                    <ConfirmButton
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      action="Revoke grants"
-                      description={`Revoke all user consents and active tokens for ${cl.name ?? cl.clientId}?`}
-                      onConfirm={() => revokeGrants(cl)}
-                    >
-                      Revoke grants
-                    </ConfirmButton>
-                    <ConfirmButton
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      action="Delete client"
-                      description={`Remove ${cl.name ?? cl.clientId} and prevent it from requesting further access.`}
-                      onConfirm={() => deleteClient(cl.clientId)}
-                    >
-                      Delete
-                    </ConfirmButton>
-                  </div>
-                </div>
-                <Disclosure compact label="Access and redirects">
-                  <dl className="detail-grid">
-                    {cl.uri && (
-                      <div className="contents">
-                        <dt>Website</dt>
-                        <dd className="font-mono">{cl.uri}</dd>
+        <Skeleton name="admin-clients" loading={loading}>
+          {!loading &&
+            (clients.length === 0 ? (
+              <p className="meta">No OAuth clients registered.</p>
+            ) : (
+              <ul className="panel">
+                {clients.map((cl) => (
+                  <li key={cl.id} className="panel-row flex-col items-stretch gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-[var(--text)]">
+                            {cl.name ?? cl.clientId}
+                          </p>
+                          <Badge variant="neutral">
+                            {cl.tokenEndpointAuthMethod === "none" ? "Public" : "Confidential"}
+                          </Badge>
+                          {cl.disabled && <Badge variant="destructive">Disabled</Badge>}
+                        </div>
+                        <p className="font-mono text-xs text-[var(--muted-foreground)] break-all">
+                          {cl.clientId}
+                        </p>
                       </div>
-                    )}
-                    <dt>Redirect URIs</dt>
-                    <dd className="font-mono">{cl.redirectUris.join(", ") || "None"}</dd>
-                    <dt>Scopes</dt>
-                    <dd className="font-mono">{cl.scopes.join(" ") || "None"}</dd>
-                    <dt>Resources</dt>
-                    <dd className="font-mono">{cl.resources.join(", ") || "None"}</dd>
-                  </dl>
-                </Disclosure>
-              </li>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEdit(cl)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void toggleDisabled(cl)}
+                        >
+                          {cl.disabled ? "Enable" : "Disable"}
+                        </Button>
+                        {cl.tokenEndpointAuthMethod !== "none" && (
+                          <ConfirmButton
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            action="Rotate secret"
+                            description={`The current secret for ${cl.name ?? cl.clientId} will stop working immediately.`}
+                            onConfirm={() => rotateSecret(cl.clientId)}
+                          >
+                            Rotate secret
+                          </ConfirmButton>
+                        )}
+                        <ConfirmButton
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          action="Revoke grants"
+                          description={`Revoke all user consents and active tokens for ${cl.name ?? cl.clientId}?`}
+                          onConfirm={() => revokeGrants(cl)}
+                        >
+                          Revoke grants
+                        </ConfirmButton>
+                        <ConfirmButton
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          action="Delete client"
+                          description={`Remove ${cl.name ?? cl.clientId} and prevent it from requesting further access.`}
+                          onConfirm={() => deleteClient(cl.clientId)}
+                        >
+                          Delete
+                        </ConfirmButton>
+                      </div>
+                    </div>
+                    <Disclosure compact label="Access and redirects">
+                      <dl className="detail-grid">
+                        {cl.uri && (
+                          <div className="contents">
+                            <dt>Website</dt>
+                            <dd className="font-mono">{cl.uri}</dd>
+                          </div>
+                        )}
+                        <dt>Redirect URIs</dt>
+                        <dd className="font-mono">{cl.redirectUris.join(", ") || "None"}</dd>
+                        <dt>Scopes</dt>
+                        <dd className="font-mono">{cl.scopes.join(" ") || "None"}</dd>
+                        <dt>Resources</dt>
+                        <dd className="font-mono">{cl.resources.join(", ") || "None"}</dd>
+                      </dl>
+                    </Disclosure>
+                  </li>
+                ))}
+              </ul>
             ))}
-          </ul>
-        )}
+        </Skeleton>
       </div>
 
       <Modal
