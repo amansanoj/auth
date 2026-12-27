@@ -98,7 +98,7 @@ describe("Unit: security & policy validators", () => {
       expect(getRegistrationPolicy(baseEnv)).toBe("owner_only");
       const ownerRes = await evaluateRegistration(baseEnv, db, "OWNER@example.com");
       expect(ownerRes.allowed).toBe(true);
-      expect(ownerRes.role).toBe("superadmin");
+      expect(ownerRes.role).toBe("admin");
 
       const strangerRes = await evaluateRegistration(baseEnv, db, "stranger@example.com");
       expect(strangerRes.allowed).toBe(false);
@@ -251,19 +251,21 @@ describe("Unit: security & policy validators", () => {
   });
 
   it("enforces 3-tier RBAC hierarchy and bounded platform settings", () => {
-    expect(normalizeRole("superadmin")).toBe("superadmin");
     expect(normalizeRole("admin")).toBe("admin");
+    expect(normalizeRole("manager")).toBe("manager");
     expect(normalizeRole("unknown")).toBe("user");
 
-    expect(canManageUser("superadmin", "admin")).toBe(true);
-    expect(canManageUser("admin", "superadmin")).toBe(false);
-    expect(canManageUser("admin", "admin")).toBe(false);
-    expect(canManageUser("admin", "user")).toBe(true);
+    expect(canManageUser("admin", "manager")).toBe(true);
+    expect(canManageUser("manager", "admin")).toBe(false);
+    expect(canManageUser("manager", "manager")).toBe(false);
+    expect(canManageUser("manager", "user")).toBe(true);
     expect(canManageUser("user", "user")).toBe(false);
 
-    expect(canAssignRole("admin", "admin")).toBe(false);
-    expect(canAssignRole("admin", "user")).toBe(true);
-    expect(canAssignRole("superadmin", "superadmin")).toBe(true);
+    expect(canAssignRole("manager", "manager")).toBe(false);
+    expect(canAssignRole("manager", "admin")).toBe(false);
+    expect(canAssignRole("manager", "user")).toBe(true);
+    expect(canAssignRole("admin", "admin")).toBe(true);
+    expect(canAssignRole("admin", "manager")).toBe(true);
 
     expect(
       platformSettingsPatchSchema.safeParse({ registrationPolicy: "invite_only" }).success,

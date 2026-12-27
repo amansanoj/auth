@@ -146,7 +146,7 @@ export function ProfilePage({
         name={user.name}
         email={user.email}
         image={data?.user.image ?? user.image}
-        privileged={user.role === "admin" || user.role === "superadmin"}
+        privileged={user.role === "admin" || user.role === "manager"}
         onChanged={() => {
           reload();
           onUpdated();

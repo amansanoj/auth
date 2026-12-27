@@ -34,8 +34,8 @@ import {
   canAssignRole,
   canManageUser,
   isAdminRole,
-  isLastActiveSuperadmin,
-  isSuperadminRole,
+  isLastActiveAdmin,
+  isStaffRole,
   normalizeRole,
 } from "../lib/rbac";
 import { isRecentlyAuthenticated } from "../lib/reauth";
@@ -68,7 +68,7 @@ adminRoutes.use("*", async (c, next) => {
 async function requireAdmin(
   env: Env,
   request: Request,
-  options: { requireReauth?: boolean; superadminOnly?: boolean } = {},
+  options: { requireReauth?: boolean; adminOnly?: boolean } = {},
 ) {
   const auth = await createRuntimeAuth(env, request);
   const data = await auth.api.getSession({ headers: request.headers });
@@ -76,11 +76,11 @@ async function requireAdmin(
     return { error: "Unauthorized", status: 401 as const };
   }
   const role = normalizeRole((data.user as { role?: unknown }).role);
-  if (!isAdminRole(role)) {
+  if (!isStaffRole(role)) {
     return { error: "Forbidden", status: 403 as const };
   }
-  if (options.superadminOnly && !isSuperadminRole(role)) {
-    return { error: "Superadmin privilege required.", status: 403 as const };
+  if (options.adminOnly && !isAdminRole(role)) {
+    return { error: "Admin privilege required.", status: 403 as const };
   }
   if (options.requireReauth) {
     const db = drizzle(env.DB, { schema });
@@ -150,7 +150,7 @@ const updateResourceSchema = z.object({
 
 const createInviteSchema = z.object({
   email: z.string().email(),
-  role: z.enum(["user", "admin", "superadmin"]).default("user"),
+  role: z.enum(["user", "manager", "admin"]).default("user"),
   expiresInHours: z.number().int().min(1).max(168).default(48),
 });
 
@@ -158,12 +158,12 @@ const createUserSchema = z.object({
   name: z.string().min(1).max(100),
   email: z.string().email(),
   password: z.string().min(12).max(128),
-  role: z.enum(["user", "admin", "superadmin"]).default("user"),
+  role: z.enum(["user", "manager", "admin"]).default("user"),
 });
 
 const updateUserSchema = z.object({
   name: z.string().min(1).max(100).optional(),
-  role: z.enum(["user", "admin", "superadmin"]).optional(),
+  role: z.enum(["user", "manager", "admin"]).optional(),
 });
 
 const suspendUserSchema = z.object({
@@ -264,7 +264,7 @@ adminRoutes.get("/users", async (c) => {
     const pattern = `%${q}%`;
     conditions.push(or(like(userTable.name, pattern), like(userTable.email, pattern)));
   }
-  if (roleFilter === "user" || roleFilter === "admin" || roleFilter === "superadmin") {
+  if (roleFilter === "user" || roleFilter === "manager" || roleFilter === "admin") {
     conditions.push(eq(userTable.role, roleFilter));
   }
   if (statusFilter === "suspended") {
@@ -353,16 +353,16 @@ adminRoutes.post("/users", async (c) => {
       name: input.name.trim(),
       email: normalized,
       password: input.password,
-      role: input.role === "superadmin" ? "admin" : input.role,
+      role: input.role === "manager" ? "user" : input.role,
     },
   });
 
-  if (input.role === "superadmin") {
+  if (input.role === "manager") {
     await db
       .update(userTable)
-      .set({ role: "superadmin", updatedAt: new Date() })
+      .set({ role: "manager", updatedAt: new Date() })
       .where(eq(userTable.id, created.user.id));
-    created.user.role = "superadmin";
+    created.user.role = "manager";
   }
 
   await logAuditEvent(db, {
@@ -483,18 +483,14 @@ adminRoutes.patch("/users/:id", async (c) => {
 
   if (!target) return c.json({ error: "User not found" }, 404);
   if (!canManageUser(ctx.role, target.role)) {
-    return c.json({ error: "Only a superadmin can modify this account." }, 403);
+    return c.json({ error: "Only an admin can modify this account." }, 403);
   }
   if (input.role !== undefined) {
     if (!canAssignRole(ctx.role, input.role)) {
       return c.json({ error: "Insufficient privilege to assign this role." }, 403);
     }
-    if (
-      target.role === "superadmin" &&
-      input.role !== "superadmin" &&
-      (await isLastActiveSuperadmin(db, id))
-    ) {
-      return c.json({ error: "Cannot demote the final active superadmin." }, 400);
+    if (target.role === "admin" && input.role !== "admin" && (await isLastActiveAdmin(db, id))) {
+      return c.json({ error: "Cannot demote the final active admin." }, 400);
     }
   }
 
@@ -543,13 +539,13 @@ adminRoutes.post("/users/:id/suspend", async (c) => {
 
   if (!target) return c.json({ error: "User not found" }, 404);
   if (!canManageUser(ctx.role, target.role)) {
-    return c.json({ error: "Only a superadmin can suspend this account." }, 403);
+    return c.json({ error: "Only an admin can suspend this account." }, 403);
   }
   if (id === ctx.user.id) {
     return c.json({ error: "You cannot suspend your own account." }, 400);
   }
-  if (await isLastActiveSuperadmin(db, id)) {
-    return c.json({ error: "Cannot suspend the final active superadmin." }, 400);
+  if (await isLastActiveAdmin(db, id)) {
+    return c.json({ error: "Cannot suspend the final active admin." }, 400);
   }
 
   await db
@@ -584,7 +580,7 @@ adminRoutes.post("/users/:id/restore", async (c) => {
 
   if (!target) return c.json({ error: "User not found" }, 404);
   if (!canManageUser(ctx.role, target.role)) {
-    return c.json({ error: "Only a superadmin can restore this account." }, 403);
+    return c.json({ error: "Only an admin can restore this account." }, 403);
   }
 
   await db
@@ -991,10 +987,10 @@ adminRoutes.delete("/users/:id", async (c) => {
 
   if (!target) return c.json({ error: "User not found" }, 404);
   if (!canManageUser(ctx.role, target.role)) {
-    return c.json({ error: "Only a superadmin can delete this account." }, 403);
+    return c.json({ error: "Only an admin can delete this account." }, 403);
   }
-  if (await isLastActiveSuperadmin(db, id)) {
-    return c.json({ error: "Cannot delete the final active superadmin." }, 400);
+  if (await isLastActiveAdmin(db, id)) {
+    return c.json({ error: "Cannot delete the final active admin." }, 400);
   }
 
   const baseURL = c.env.AUTH_BASE_URL ?? "https://auth.amansanoj.com";
@@ -1615,7 +1611,7 @@ adminRoutes.post("/invitations", async (c) => {
   }
   const input = parsed.data;
   if (!canAssignRole(ctx.role, input.role)) {
-    return c.json({ error: "Only a superadmin can invite privileged roles." }, 403);
+    return c.json({ error: "Only an admin can invite privileged roles." }, 403);
   }
 
   const token = generateSecretToken(24);
@@ -1751,7 +1747,7 @@ adminRoutes.get("/settings", async (c) => {
 adminRoutes.patch("/settings", async (c) => {
   const ctx = await requireAdmin(c.env, c.req.raw, {
     requireReauth: true,
-    superadminOnly: true,
+    adminOnly: true,
   });
   if ("error" in ctx) return c.json({ error: ctx.error, code: ctx.code }, ctx.status);
 

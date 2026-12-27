@@ -117,7 +117,7 @@ describe("Integration & Adversarial Security", () => {
       );
       expect(overviewRes.status).toBe(200);
       const overview = (await overviewRes.json()) as { user: { role: string } };
-      expect(overview.user.role).toBe("superadmin");
+      expect(overview.user.role).toBe("admin");
 
       // 7. Enable 2FA & verify single-use recovery code
       const enableMfa = await app.request(
@@ -402,8 +402,8 @@ describe("Integration & Adversarial Security", () => {
         ),
       ).rejects.toThrow("Cloudflare EMAIL binding is not configured");
 
-      // 18. 3-tier RBAC, last-superadmin protection, impersonation block, suspension, audit & settings
-      const createAdminRes = await app.request(
+      // 18. 3-tier RBAC (admin/manager/user), last-admin protection, impersonation block, suspension, audit & settings
+      const createManagerRes = await app.request(
         "http://localhost:8787/api/admin/users",
         {
           method: "POST",
@@ -413,19 +413,19 @@ describe("Integration & Adversarial Security", () => {
             origin: "http://localhost:8787",
           },
           body: JSON.stringify({
-            name: "Secondary Admin",
-            email: "admin-two@example.com",
+            name: "Operations Manager",
+            email: "manager-two@example.com",
             password: "correct-horse-battery-staple-99",
-            role: "admin",
+            role: "manager",
           }),
         },
         env,
       );
-      expect(createAdminRes.status).toBe(201);
-      const adminTwo = ((await createAdminRes.json()) as { user: { id: string } }).user;
-      createdUserIds.push(adminTwo.id);
+      expect(createManagerRes.status).toBe(201);
+      const managerTwo = ((await createManagerRes.json()) as { user: { id: string } }).user;
+      createdUserIds.push(managerTwo.id);
 
-      // Final superadmin cannot be demoted, suspended, or deleted
+      // Final admin cannot be demoted, suspended, or deleted
       const demoteOwner = await app.request(
         `http://localhost:8787/api/admin/users/${createdUserIds[0]}`,
         {
@@ -441,51 +441,51 @@ describe("Integration & Adversarial Security", () => {
       );
       expect(demoteOwner.status).toBe(400);
 
-      // Sign in as Secondary Admin -> cannot modify superadmin or platform settings
-      const adminTwoSignIn = await app.request(
+      // Sign in as Manager -> cannot elevate role, manage admins, or change platform settings
+      const managerSignIn = await app.request(
         "http://localhost:8787/api/auth/sign-in/email",
         {
           method: "POST",
           headers: { "content-type": "application/json", origin: "http://localhost:8787" },
           body: JSON.stringify({
-            email: "admin-two@example.com",
+            email: "manager-two@example.com",
             password: "correct-horse-battery-staple-99",
           }),
         },
         env,
       );
-      expect(adminTwoSignIn.status).toBe(200);
-      const adminTwoCookie = (adminTwoSignIn.headers.get("set-cookie") ?? "").split(";")[0];
+      expect(managerSignIn.status).toBe(200);
+      const managerCookie = (managerSignIn.headers.get("set-cookie") ?? "").split(";")[0];
 
-      const adminEscalate = await app.request(
-        `http://localhost:8787/api/admin/users/${adminTwo.id}`,
+      const managerEscalate = await app.request(
+        `http://localhost:8787/api/admin/users/${managerTwo.id}`,
         {
           method: "PATCH",
           headers: {
             "content-type": "application/json",
-            cookie: adminTwoCookie,
+            cookie: managerCookie,
             origin: "http://localhost:8787",
           },
-          body: JSON.stringify({ role: "superadmin" }),
+          body: JSON.stringify({ role: "admin" }),
         },
         env,
       );
-      expect(adminEscalate.status).toBe(403);
+      expect(managerEscalate.status).toBe(403);
 
-      const adminSettingsPatch = await app.request(
+      const managerSettingsPatch = await app.request(
         "http://localhost:8787/api/admin/settings",
         {
           method: "PATCH",
           headers: {
             "content-type": "application/json",
-            cookie: adminTwoCookie,
+            cookie: managerCookie,
             origin: "http://localhost:8787",
           },
           body: JSON.stringify({ registrationPolicy: "public" }),
         },
         env,
       );
-      expect(adminSettingsPatch.status).toBe(403);
+      expect(managerSettingsPatch.status).toBe(403);
 
       // Impersonation is strictly disabled
       const impersonateRes = await app.request(
@@ -497,15 +497,15 @@ describe("Integration & Adversarial Security", () => {
             cookie: ownerCookie,
             origin: "http://localhost:8787",
           },
-          body: JSON.stringify({ userId: adminTwo.id }),
+          body: JSON.stringify({ userId: managerTwo.id }),
         },
         env,
       );
       expect(impersonateRes.status).toBe(403);
 
-      // Superadmin suspends Secondary Admin -> Secondary Admin cannot sign in
+      // Admin suspends Manager -> Manager cannot sign in
       const suspendRes = await app.request(
-        `http://localhost:8787/api/admin/users/${adminTwo.id}/suspend`,
+        `http://localhost:8787/api/admin/users/${managerTwo.id}/suspend`,
         {
           method: "POST",
           headers: {
@@ -525,7 +525,7 @@ describe("Integration & Adversarial Security", () => {
           method: "POST",
           headers: { "content-type": "application/json", origin: "http://localhost:8787" },
           body: JSON.stringify({
-            email: "admin-two@example.com",
+            email: "manager-two@example.com",
             password: "correct-horse-battery-staple-99",
           }),
         },

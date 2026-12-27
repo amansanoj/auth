@@ -191,7 +191,7 @@ Auth checks browser origins, validates sessions against D1 and requires recent a
 
 ## Controls
 
-- **Three-tier authorization:** `user`, `admin`, and `superadmin`. Only `superadmin` can manage privileged roles, modify runtime platform settings, or demote/suspend/delete admins. Final active `superadmin` protection is enforced server-side. Session impersonation is disabled.
+- **Three-tier authorization:** `user`, `manager`, and `admin`. Only `admin` can manage privileged roles, modify runtime platform settings, or demote/suspend/delete staff accounts. Final active `admin` protection is enforced server-side. Session impersonation is disabled.
 - **Same-origin CSRF:** State-changing cookie-authenticated requests require an `Origin` matching `AUTH_BASE_URL` and `Sec-Fetch-Site: same-origin` (sibling subdomains are rejected).
 - **Step-up authentication:** Password change, email change, passkey deletion, MFA changes, account deletion, and administrative mutations require a recently authenticated session (configurable in Platform Settings, default 10 minutes).
 - **Upload security:** Profile pictures are validated by magic-byte headers (PNG, JPEG, WebP only; SVG/HTML/scripts rejected; max 1 MB) and stored in Cloudflare R2 (`auth-avatars`).
@@ -226,7 +226,7 @@ Custom Worker endpoints supplement Better Auth's `/api/auth/*` surface.
 
 ## Administrator endpoints
 
-Require `role === "admin"` or `role === "superadmin"` plus recent authentication for mutations (`PATCH /api/admin/settings` and privileged role changes require `superadmin`):
+Require `role === "manager"` or `role === "admin"` plus recent authentication for mutations (`PATCH /api/admin/settings` and privileged role changes require `admin`):
 
 - `GET /api/admin/overview`, `GET /api/admin/policy`
 - `GET /api/admin/users`, `POST /api/admin/users`, `GET /api/admin/users/:id`, `PATCH /api/admin/users/:id`, `DELETE /api/admin/users/:id`

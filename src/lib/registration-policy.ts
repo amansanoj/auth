@@ -43,7 +43,7 @@ export async function hasExistingAdmin(db: DrizzleD1Database<typeof schema>): Pr
   const [admin] = await db
     .select({ id: userTable.id })
     .from(userTable)
-    .where(inArray(userTable.role, ["admin", "superadmin"]))
+    .where(eq(userTable.role, "admin"))
     .limit(1);
   return Boolean(admin);
 }
@@ -63,7 +63,7 @@ export async function getOwnerBootstrapState(
   const admins = await db
     .select({ id: userTable.id, emailVerified: userTable.emailVerified })
     .from(userTable)
-    .where(inArray(userTable.role, ["admin", "superadmin"]));
+    .where(eq(userTable.role, "admin"));
   const hasAdmin = admins.length > 0;
   const hasVerifiedAdmin = admins.some((a) => Boolean(a.emailVerified));
   return {
@@ -88,7 +88,7 @@ export function getApprovedEmails(env: Env): Set<string> {
 
 export interface RegistrationCheckResult {
   allowed: boolean;
-  role: "superadmin" | "admin" | "user";
+  role: "admin" | "manager" | "user";
   reason?: string;
   invitationId?: string;
 }
@@ -102,11 +102,11 @@ export async function evaluateRegistration(
   const email = normalizeEmail(rawEmail);
   const policy = await resolveEffectiveRegistrationPolicy(env, db);
 
-  // One-time owner bootstrap: only permitted when no admin/superadmin exists yet.
+  // One-time owner bootstrap: only permitted when no admin exists yet.
   if (isOwnerEmail(env, email)) {
     const adminExists = await hasExistingAdmin(db);
     if (!adminExists) {
-      return { allowed: true, role: "superadmin" };
+      return { allowed: true, role: "admin" };
     }
     if (policy === "owner_only" || policy === "closed") {
       return {
@@ -170,7 +170,7 @@ export async function evaluateRegistration(
 
     return {
       allowed: true,
-      role: inv.role === "superadmin" ? "superadmin" : inv.role === "admin" ? "admin" : "user",
+      role: inv.role === "admin" ? "admin" : inv.role === "manager" ? "manager" : "user",
       invitationId: inv.id,
     };
   }

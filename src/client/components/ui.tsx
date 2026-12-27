@@ -28,19 +28,19 @@ export function Button({
   size?: "sm" | "md";
 }) {
   const base =
-    "inline-flex items-center justify-center gap-2 font-medium rounded-[var(--radius)] transition-colors duration-150 disabled:opacity-50 disabled:pointer-events-none cursor-pointer text-center";
+    "inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-colors duration-150 disabled:opacity-50 disabled:pointer-events-none cursor-pointer text-center focus-visible:outline-2 focus-visible:outline-fd-ring focus-visible:outline-offset-2";
   const sizes = {
     sm: "min-h-9 px-3 text-sm",
     md: "min-h-11 px-4 text-sm",
   }[size];
   const variants = {
     primary:
-      "bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 active:opacity-80",
+      "bg-fd-primary text-fd-primary-foreground hover:bg-fd-primary/90 active:bg-fd-primary/85",
     secondary:
-      "bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 active:opacity-80",
+      "bg-fd-secondary text-fd-secondary-foreground border border-fd-border hover:bg-fd-accent hover:text-fd-accent-foreground",
     outline:
-      "border border-[var(--border)] bg-[var(--background)] text-[var(--text)] hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/5",
-    ghost: "text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--text)]",
+      "border border-fd-border bg-fd-background text-fd-foreground hover:bg-fd-accent hover:text-fd-accent-foreground",
+    ghost: "text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground",
     destructive:
       "bg-[var(--destructive)] text-[var(--destructive-foreground)] hover:opacity-90 active:opacity-80",
     "destructive-outline":
@@ -57,7 +57,7 @@ export function Button({
 export function Input({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`w-full min-h-11 rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--muted-foreground)] transition-colors duration-150 hover:border-[var(--muted-foreground)]/50 focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-0 disabled:opacity-50 ${className}`}
+      className={`w-full min-h-11 rounded-lg border border-fd-border bg-fd-background px-3 py-2 text-sm text-fd-foreground placeholder:text-fd-muted-foreground transition-colors duration-150 hover:border-fd-muted-foreground/50 focus-visible:outline-2 focus-visible:outline-fd-ring focus-visible:outline-offset-0 disabled:opacity-50 ${className}`}
       {...props}
     />
   );

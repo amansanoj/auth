@@ -18,7 +18,7 @@ import {
 import type { Env } from "../env";
 import { EMAIL_LINK_TTL_SECONDS, emailMessage, sendTransactionalEmail } from "./email";
 import { getPlatformSettings, loadActiveResourceScopes } from "./platform-settings";
-import { isAdminRole, isLastActiveSuperadmin } from "./rbac";
+import { isAdminRole, isLastActiveAdmin, isStaffRole } from "./rbac";
 import { REAUTH_WINDOW_SECONDS, isRecentlyAuthenticated } from "./reauth";
 import { consumeInvitation, evaluateRegistration } from "./registration-policy";
 import {
@@ -119,7 +119,7 @@ export function createAuth(
   }: {
     user?: { role?: unknown } & Record<string, unknown>;
   }) => {
-    return isAdminRole(user?.role);
+    return isStaffRole(user?.role);
   };
 
   return betterAuth({
@@ -200,9 +200,9 @@ export function createAuth(
       deleteUser: {
         enabled: true,
         beforeDelete: async (user) => {
-          if (await isLastActiveSuperadmin(db, user.id)) {
+          if (await isLastActiveAdmin(db, user.id)) {
             throw new APIError("BAD_REQUEST", {
-              message: "Cannot delete the final superadmin account.",
+              message: "Cannot delete the final admin account.",
             });
           }
         },
@@ -306,7 +306,7 @@ export function createAuth(
           });
         }
 
-        // Guard Better Auth's built-in /admin/* endpoints against role escalation & final superadmin removal.
+        // Guard Better Auth's built-in /admin/* endpoints against role escalation & final admin removal.
         if (request && ctx.path.startsWith("/admin/")) {
           const token = extractSessionTokenFromCookie(request.headers.get("cookie"));
           if (token) {
@@ -322,16 +322,13 @@ export function createAuth(
                 .where(eq(userTable.id, sess.userId))
                 .limit(1);
               const actorRole = actor?.role ?? "user";
-              if (!isAdminRole(actorRole)) {
-                throw new APIError("FORBIDDEN", { message: "Administrator access required." });
+              if (!isStaffRole(actorRole)) {
+                throw new APIError("FORBIDDEN", { message: "Staff access required." });
               }
               const body = (ctx.body ?? {}) as { userId?: string; role?: string };
-              if (
-                actorRole !== "superadmin" &&
-                (body.role === "admin" || body.role === "superadmin")
-              ) {
+              if (!isAdminRole(actorRole) && (body.role === "admin" || body.role === "manager")) {
                 throw new APIError("FORBIDDEN", {
-                  message: "Only a superadmin can assign privileged roles.",
+                  message: "Only an admin can assign privileged roles.",
                 });
               }
               if (typeof body.userId === "string") {
@@ -340,20 +337,20 @@ export function createAuth(
                   .from(userTable)
                   .where(eq(userTable.id, body.userId))
                   .limit(1);
-                if (target && actorRole !== "superadmin" && target.role === "superadmin") {
+                if (target && !isAdminRole(actorRole) && isStaffRole(target.role)) {
                   throw new APIError("FORBIDDEN", {
-                    message: "Only a superadmin can manage a superadmin account.",
+                    message: "Only an admin can manage a staff account.",
                   });
                 }
                 if (
                   target &&
                   (ctx.path === "/admin/ban-user" ||
                     ctx.path === "/admin/remove-user" ||
-                    (ctx.path === "/admin/set-role" && body.role !== "superadmin")) &&
-                  (await isLastActiveSuperadmin(db, target.id))
+                    (ctx.path === "/admin/set-role" && body.role !== "admin")) &&
+                  (await isLastActiveAdmin(db, target.id))
                 ) {
                   throw new APIError("BAD_REQUEST", {
-                    message: "Cannot modify or remove the final superadmin account.",
+                    message: "Cannot modify or remove the final admin account.",
                   });
                 }
               }
@@ -449,12 +446,12 @@ export function createAuth(
     plugins: [
       admin({
         defaultRole: "user",
-        adminRoles: ["admin", "superadmin"],
+        adminRoles: ["admin", "manager"],
         ac: createAccessControl(defaultStatements),
         roles: {
           user: createAccessControl(defaultStatements).newRole({}),
+          manager: adminAc,
           admin: adminAc,
-          superadmin: adminAc,
         },
       }),
       jwt({

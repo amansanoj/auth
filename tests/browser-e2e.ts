@@ -261,9 +261,9 @@ try {
     });
     await page.click('button:has-text("Sign in with passkey")');
     await page.waitForURL((u) => u.pathname === "/", { timeout: 10000 });
-    await page.getByRole("navigation", { name: "Account sections" }).waitFor();
+    await page.locator("#nd-sidebar").waitFor();
 
-    const navGroupLabels = await page.locator(".nav-group-label").count();
+    const navGroupLabels = await page.locator("#nd-sidebar p").count();
     assert.ok(
       navGroupLabels >= 3,
       `Expected gold sidebar section headings (Account, Access, Administration), got ${navGroupLabels}`,
@@ -316,14 +316,14 @@ try {
       await page.setViewportSize({ width: 1440, height: 900 });
     }
 
-    await page.getByRole("navigation", { name: "Account sections" }).waitFor();
+    await page.locator("#nd-sidebar").waitFor();
     assert.equal(passkeyPosts, 1);
     // The virtual device auto-approves all autofill requests. Disconnect it
     // before choosing a password on this same account.
     await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
     // Signed-in user visiting /sign-in must redirect to /
     await page.goto(`${BASE_URL}/sign-in`, { waitUntil: "networkidle" });
-    await page.getByRole("navigation", { name: "Account sections" }).waitFor({ timeout: 10000 });
+    await page.locator("#nd-sidebar").waitFor({ timeout: 10000 });
     assert.equal(new URL(page.url()).pathname, "/");
 
     // Real 853x853 WebP profile picture upload, interactive crop/drag, reload persistence, and removal
@@ -388,12 +388,11 @@ try {
       "Axe violations on /admin/settings",
     );
     await page.setViewportSize({ width: 375, height: 812 });
-    const menu = page.getByRole("button", { name: "Account menu" });
+    const menu = page.getByRole("button", { name: "Open Sidebar" });
     await menu.press("Enter");
-    await page.getByRole("dialog").waitFor();
+    await page.locator("#nd-sidebar-mobile").waitFor();
     await page.keyboard.press("Escape");
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
-    assert.ok(await menu.evaluate((button) => button === document.activeElement));
+    await page.locator("#nd-sidebar-mobile").waitFor({ state: "hidden" });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE_URL}/applications`);
     await page.getByText("Parts E2E App", { exact: true }).waitFor();

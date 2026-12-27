@@ -16,7 +16,7 @@ export function AdminInvitationsPage({ actorRole }: { actorRole: string }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"user" | "admin">("user");
+  const [role, setRole] = useState<"user" | "manager" | "admin">("user");
   const [oneTimeUrl, setOneTimeUrl] = useState<string | null>(null);
   const [status, setStatus] = useState<{ type: "success" | "destructive"; text: string } | null>(
     null,
@@ -94,16 +94,17 @@ export function AdminInvitationsPage({ actorRole }: { actorRole: string }) {
               placeholder="collaborator@example.com"
             />
           </div>
-          {actorRole === "superadmin" && (
+          {actorRole === "admin" && (
             <div className="space-y-1.5">
               <Label htmlFor="adm-inv-role">Role</Label>
               <select
                 id="adm-inv-role"
                 value={role}
-                onChange={(e) => setRole(e.target.value as "user" | "admin")}
-                className="min-h-11 rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 text-sm text-[var(--text)]"
+                onChange={(e) => setRole(e.target.value as "user" | "manager" | "admin")}
+                className="min-h-11 rounded-lg border border-fd-border bg-fd-background px-3 text-sm text-fd-foreground"
               >
                 <option value="user">User</option>
+                <option value="manager">Manager</option>
                 <option value="admin">Admin</option>
               </select>
             </div>

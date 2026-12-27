@@ -35,7 +35,7 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
   const [tokenTtl, setTokenTtl] = useState(900);
   const [requireMfaForAdmins, setRequireMfaForAdmins] = useState(false);
 
-  const isSuperadmin = actorRole === "superadmin";
+  const isAdmin = actorRole === "admin";
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,7 +62,7 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!isSuperadmin) return;
+    if (!isAdmin) return;
     setSaving(true);
     setNotice(null);
     try {
@@ -99,9 +99,9 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
 
         {data && (
           <>
-            {!isSuperadmin && (
+            {!isAdmin && (
               <Alert variant="info">
-                Settings are read-only for admins. Only a superadmin can modify platform policies.
+                Settings are read-only for managers. Only an admin can modify platform policies.
               </Alert>
             )}
 
@@ -110,7 +110,7 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
                 <Label htmlFor="set-reg-policy">Registration policy</Label>
                 <select
                   id="set-reg-policy"
-                  disabled={!isSuperadmin || saving}
+                  disabled={!isAdmin || saving}
                   value={registrationPolicy}
                   onChange={(e) =>
                     setRegistrationPolicy(e.target.value as "closed" | "invite_only" | "public")
@@ -140,7 +140,7 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
                     type="number"
                     min={1}
                     max={720}
-                    disabled={!isSuperadmin || saving}
+                    disabled={!isAdmin || saving}
                     value={sessionHours}
                     onChange={(e) => setSessionHours(Number(e.target.value))}
                   />
@@ -154,7 +154,7 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
                     type="number"
                     min={1}
                     max={60}
-                    disabled={!isSuperadmin || saving}
+                    disabled={!isAdmin || saving}
                     value={reauthMinutes}
                     onChange={(e) => setReauthMinutes(Number(e.target.value))}
                   />
@@ -170,7 +170,7 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
                   type="number"
                   min={60}
                   max={3600}
-                  disabled={!isSuperadmin || saving}
+                  disabled={!isAdmin || saving}
                   value={tokenTtl}
                   onChange={(e) => setTokenTtl(Number(e.target.value))}
                 />
@@ -179,14 +179,14 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
               <label className="flex items-center gap-2.5 text-sm text-[var(--text)]">
                 <input
                   type="checkbox"
-                  disabled={!isSuperadmin || saving}
+                  disabled={!isAdmin || saving}
                   checked={requireMfaForAdmins}
                   onChange={(e) => setRequireMfaForAdmins(e.target.checked)}
                 />
                 <span>Require MFA or passkeys for administrator accounts</span>
               </label>
 
-              {isSuperadmin && (
+              {isAdmin && (
                 <Button type="submit" disabled={saving}>
                   {saving ? "Saving…" : "Save settings"}
                 </Button>

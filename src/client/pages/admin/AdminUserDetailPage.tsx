@@ -126,13 +126,13 @@ export function AdminUserDetailPage({
     await callAction(
       `/api/admin/users/${encodeURIComponent(id)}`,
       "PATCH",
-      { name: name.trim(), ...(actorRole === "superadmin" ? { role } : {}) },
+      { name: name.trim(), ...(actorRole === "admin" ? { role } : {}) },
       "User updated.",
     );
   };
 
   const canManage =
-    data && (actorRole === "superadmin" || (actorRole === "admin" && data.user.role === "user"));
+    data && (actorRole === "admin" || (actorRole === "manager" && data.user.role === "user"));
 
   return (
     <AdminLayout title={data?.user.name ?? "User details"} description={data?.user.email ?? ""}>
@@ -211,18 +211,18 @@ export function AdminUserDetailPage({
                       onChange={(e) => setName(e.target.value)}
                     />
                   </div>
-                  {actorRole === "superadmin" && (
+                  {actorRole === "admin" && (
                     <div className="space-y-1.5">
                       <Label htmlFor="adm-usr-role">Role</Label>
                       <select
                         id="adm-usr-role"
                         value={role}
                         onChange={(e) => setRole(e.target.value)}
-                        className="w-full min-h-11 rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 text-sm text-[var(--text)]"
+                        className="w-full min-h-11 rounded-lg border border-fd-border bg-fd-background px-3 text-sm text-fd-foreground"
                       >
                         <option value="user">User</option>
+                        <option value="manager">Manager</option>
                         <option value="admin">Admin</option>
-                        <option value="superadmin">Superadmin</option>
                       </select>
                     </div>
                   )}

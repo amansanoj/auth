@@ -32,7 +32,7 @@ export function AdminUsersPage({ actorRole }: { actorRole: string }) {
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [newRole, setNewRole] = useState<"user" | "admin" | "superadmin">("user");
+  const [newRole, setNewRole] = useState<"user" | "manager" | "admin">("user");
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{
     type: "success" | "destructive";
@@ -135,8 +135,8 @@ export function AdminUsersPage({ actorRole }: { actorRole: string }) {
             className="min-h-11 rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 text-sm text-[var(--text)]"
           >
             <option value="">All roles</option>
-            <option value="superadmin">Superadmin</option>
             <option value="admin">Admin</option>
+            <option value="manager">Manager</option>
             <option value="user">User</option>
           </select>
           <select
@@ -170,14 +170,14 @@ export function AdminUsersPage({ actorRole }: { actorRole: string }) {
                       email={u.email}
                       image={u.image}
                       size="sm"
-                      privileged={u.role === "admin" || u.role === "superadmin"}
+                      privileged={u.role === "admin" || u.role === "manager"}
                     />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-medium text-[var(--text)] truncate">{u.name}</p>
                         {u.role !== "user" && (
                           <Badge variant="secondary">
-                            {u.role === "superadmin" ? "Superadmin" : "Admin"}
+                            {u.role === "admin" ? "Admin" : "Manager"}
                           </Badge>
                         )}
                         {u.banned && <Badge variant="destructive">Suspended</Badge>}
@@ -268,18 +268,18 @@ export function AdminUsersPage({ actorRole }: { actorRole: string }) {
               onChange={(e) => setNewPassword(e.target.value)}
             />
           </div>
-          {actorRole === "superadmin" && (
+          {actorRole === "admin" && (
             <div className="space-y-1.5">
               <Label htmlFor="adm-new-user-role">Role</Label>
               <select
                 id="adm-new-user-role"
                 value={newRole}
-                onChange={(e) => setNewRole(e.target.value as "user" | "admin" | "superadmin")}
-                className="w-full min-h-11 rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 text-sm text-[var(--text)]"
+                onChange={(e) => setNewRole(e.target.value as "user" | "manager" | "admin")}
+                className="w-full min-h-11 rounded-lg border border-fd-border bg-fd-background px-3 text-sm text-fd-foreground"
               >
                 <option value="user">User</option>
+                <option value="manager">Manager</option>
                 <option value="admin">Admin</option>
-                <option value="superadmin">Superadmin</option>
               </select>
             </div>
           )}

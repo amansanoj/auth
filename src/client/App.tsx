@@ -201,7 +201,7 @@ function AuthenticatedApp() {
     image?: string | null;
     role?: string;
   };
-  const isAdmin = user.role === "admin" || user.role === "superadmin";
+  const isAdmin = user.role === "admin" || user.role === "manager";
   const role = user.role ?? "user";
 
   return (

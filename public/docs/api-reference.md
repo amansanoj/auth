@@ -23,7 +23,7 @@ Custom Worker endpoints supplement Better Auth's `/api/auth/*` surface.
 
 ## Administrator endpoints
 
-Require `role === "admin"` or `role === "superadmin"` plus recent authentication for mutations (`PATCH /api/admin/settings` and privileged role changes require `superadmin`):
+Require `role === "manager"` or `role === "admin"` plus recent authentication for mutations (`PATCH /api/admin/settings` and privileged role changes require `admin`):
 
 - `GET /api/admin/overview`, `GET /api/admin/policy`
 - `GET /api/admin/users`, `POST /api/admin/users`, `GET /api/admin/users/:id`, `PATCH /api/admin/users/:id`, `DELETE /api/admin/users/:id`

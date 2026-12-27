@@ -5,7 +5,7 @@ import type { Browser, Page } from "playwright";
 
 const password = "correct-horse-battery-staple-99";
 const email = "e2e-owner@example.com";
-const account = (page: Page) => page.getByRole("navigation", { name: "Account sections" });
+const account = (page: Page) => page.locator("#nd-sidebar");
 
 async function submitPassword(page: Page, credential = password) {
   await page.fill("#signin-email", email);

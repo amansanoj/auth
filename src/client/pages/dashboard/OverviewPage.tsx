@@ -2,7 +2,6 @@ import { CaretRight } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Timestamp, useAccount } from "../../components/Account";
 import { Avatar } from "../../components/Avatar";
-import { Badge } from "../../components/ui";
 import { deviceLabel, eventLabel } from "../../lib/presentation";
 
 interface OverviewData {
@@ -45,7 +44,7 @@ export function OverviewPage() {
   if (pending || !data) return pending;
   const { user, methods, counts } = data;
   const events = activity.data?.events ?? [];
-  const privileged = user.role === "admin" || user.role === "superadmin";
+  const privileged = user.role === "admin" || user.role === "manager";
   return (
     <div className="space-y-7">
       <header className="page-head">
@@ -58,14 +57,7 @@ export function OverviewPage() {
             privileged={privileged}
           />
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="page-title truncate">{user.name}</h1>
-              {privileged && (
-                <Badge variant="secondary">
-                  {user.role === "superadmin" ? "Superadmin" : "Admin"}
-                </Badge>
-              )}
-            </div>
+            <h1 className="page-title truncate">{user.name}</h1>
             <p className="mt-0.5 text-sm text-[var(--muted-foreground)] truncate">{user.email}</p>
           </div>
         </div>

@@ -34,7 +34,7 @@ export function Avatar({
         src={image}
         alt={name}
         onError={() => setFailed(true)}
-        className={`${sizeClass} ${ringClass} shrink-0 rounded-full border border-[var(--hairline)] object-cover bg-[var(--card)]`}
+        className={`${sizeClass} ${ringClass} shrink-0 rounded-full border-2 border-[var(--brand-gold-border)] object-cover bg-fd-card`}
       />
     );
   }
@@ -42,7 +42,7 @@ export function Avatar({
   return (
     <div
       aria-hidden="true"
-      className={`${sizeClass} ${ringClass} flex shrink-0 items-center justify-center rounded-full border border-[var(--hairline)] bg-[var(--card)] font-semibold text-[var(--primary)]`}
+      className={`${sizeClass} ${ringClass} flex shrink-0 items-center justify-center rounded-full border-2 border-[var(--brand-gold-border)] bg-fd-card font-semibold text-fd-primary`}
     >
       {initials(name, email)}
     </div>
