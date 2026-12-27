@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { dateLabel } from "../lib/presentation";
-import { Alert, Button } from "./ui";
+import { Alert, Button, PanelSkeleton } from "./ui";
 
 export function PageHeader({
   title,
@@ -62,7 +62,7 @@ export function useAccount<T>(path: string) {
       </Button>
     </Alert>
   ) : !data ? (
-    <output className="description">Loading account details…</output>
+    <PanelSkeleton rows={3} />
   ) : null;
   return { data, reload, pending };
 }

@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Alert, Button, Input, Label } from "../../components/ui";
+import { Alert, Button, Input, Label, PanelSkeleton } from "../../components/ui";
 import { AdminLayout } from "./AdminLayout";
 
 interface SettingsResponse {
@@ -95,7 +95,7 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
     <AdminLayout>
       <div className="space-y-6">
         {notice && <Alert variant={notice.type}>{notice.text}</Alert>}
-        {loading && <output className="description">Loading platform settings…</output>}
+        {loading && <PanelSkeleton rows={3} />}
 
         {data && (
           <>

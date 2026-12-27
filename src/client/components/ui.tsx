@@ -315,3 +315,19 @@ export function Disclosure({
     </details>
   );
 }
+
+export function PanelSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div aria-busy="true" aria-label="Loading" className="panel divide-y divide-[var(--hairline)]">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={`sk-${String(i)}`} className="panel-row">
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="h-4 w-40 animate-pulse rounded bg-fd-muted" />
+            <div className="h-3 w-56 animate-pulse rounded bg-fd-muted" />
+          </div>
+          <div className="h-8 w-20 animate-pulse rounded-lg bg-fd-muted" />
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -1,6 +1,15 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Timestamp } from "../../components/Account";
-import { Alert, Badge, Button, ConfirmButton, CopyButton, Input, Label } from "../../components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  ConfirmButton,
+  CopyButton,
+  Input,
+  Label,
+  PanelSkeleton,
+} from "../../components/ui";
 import { AdminLayout } from "./AdminLayout";
 
 interface InviteRow {
@@ -130,7 +139,7 @@ export function AdminInvitationsPage({ actorRole }: { actorRole: string }) {
         )}
 
         {loading ? (
-          <output className="description">Loading invitations…</output>
+          <PanelSkeleton rows={3} />
         ) : invites.length === 0 ? (
           <p className="meta">No invitations issued.</p>
         ) : (

@@ -2,7 +2,7 @@ import { CaretRight, Plus } from "@phosphor-icons/react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Avatar } from "../../components/Avatar";
-import { Alert, Badge, Button, Input, Label, Modal } from "../../components/ui";
+import { Alert, Badge, Button, Input, Label, Modal, PanelSkeleton } from "../../components/ui";
 import { PasswordInput } from "../auth/PasswordInput";
 import { AdminLayout } from "./AdminLayout";
 
@@ -156,7 +156,7 @@ export function AdminUsersPage({ actorRole }: { actorRole: string }) {
         </div>
 
         {loading ? (
-          <output className="description">Loading users…</output>
+          <PanelSkeleton rows={3} />
         ) : users.length === 0 ? (
           <p className="meta">No users match the current filter.</p>
         ) : (

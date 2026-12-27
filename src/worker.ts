@@ -323,6 +323,15 @@ export function createApp() {
       (path.includes(".") || !c.req.header("accept")?.includes("text/html"))
     )
       return c.json({ error: "Not found" }, 404);
+    if (isKnownPage(path) && (path === "/docs" || path.startsWith("/docs/"))) {
+      const docAsset = path === "/docs" ? "/docs.html" : `${path}.html`;
+      const prerendered = await c.env.ASSETS.fetch(new URL(docAsset, c.req.url), {
+        method: c.req.method,
+      });
+      if (prerendered.ok && prerendered.headers.get("content-type")?.includes("text/html")) {
+        return prerendered;
+      }
+    }
     const shell = await c.env.ASSETS.fetch(new URL("/", c.req.url), { method: c.req.method });
     return new Response(shell.body, {
       headers: shell.headers,

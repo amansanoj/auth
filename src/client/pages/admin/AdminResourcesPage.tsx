@@ -1,6 +1,15 @@
 import { Plus } from "@phosphor-icons/react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button, ConfirmButton, Input, Label, Modal } from "../../components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  ConfirmButton,
+  Input,
+  Label,
+  Modal,
+  PanelSkeleton,
+} from "../../components/ui";
 import { AdminLayout } from "./AdminLayout";
 
 interface ResourceRow {
@@ -159,7 +168,7 @@ export function AdminResourcesPage() {
       <div className="space-y-4">
         {status && !modalOpen && <Alert variant={status.type}>{status.text}</Alert>}
         {loading ? (
-          <output className="description">Loading protected resources…</output>
+          <PanelSkeleton rows={3} />
         ) : resources.length === 0 ? (
           <p className="meta">No protected resources registered.</p>
         ) : (

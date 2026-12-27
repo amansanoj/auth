@@ -196,6 +196,29 @@ try {
       await docsContext.close();
     }
 
+    // 1d. Prerendered documentation works with JavaScript completely disabled
+    const noJsContext = await browser.newContext({ javaScriptEnabled: false });
+    try {
+      const noJsPage = await noJsContext.newPage();
+      for (const docRoute of ["/docs", "/docs/oauth-oidc"]) {
+        const res = await noJsPage.goto(`${BASE_URL}${docRoute}`, {
+          waitUntil: "domcontentloaded",
+        });
+        assert.equal(res?.status(), 200, `Expected HTTP 200 for ${docRoute} with JS disabled`);
+        const bodyText = await noJsPage.locator("body").innerText();
+        assert.ok(
+          !bodyText.includes("Loading page") && !bodyText.includes("Checking your session"),
+          `Prerendered ${docRoute} must not show loading text`,
+        );
+        const heading = await noJsPage.locator("article h1").innerText();
+        assert.ok(heading.trim().length > 0, `Expected prerendered h1 on ${docRoute}`);
+        const iconCount = await noJsPage.locator("#nd-sidebar a svg").count();
+        assert.ok(iconCount >= 13, `Expected prerendered sidebar icons on ${docRoute}`);
+      }
+    } finally {
+      await noJsContext.close();
+    }
+
     await page.hover("a.form-link");
     const formLinkDecoration = await page.evaluate(() => {
       const el = document.querySelector("a.form-link");

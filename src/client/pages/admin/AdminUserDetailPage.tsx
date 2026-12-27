@@ -3,7 +3,15 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Timestamp } from "../../components/Account";
 import { Avatar } from "../../components/Avatar";
-import { Alert, Badge, Button, ConfirmButton, Input, Label } from "../../components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  ConfirmButton,
+  Input,
+  Label,
+  PanelSkeleton,
+} from "../../components/ui";
 import { deviceLabel, eventLabel, networkLabel } from "../../lib/presentation";
 import { AdminLayout } from "./AdminLayout";
 
@@ -144,7 +152,7 @@ export function AdminUserDetailPage({
 
         {notice && <Alert variant={notice.type}>{notice.text}</Alert>}
         {error && <Alert variant="destructive">{error}</Alert>}
-        {loading && <output className="description">Loading user…</output>}
+        {loading && <PanelSkeleton rows={3} />}
 
         {data && (
           <>

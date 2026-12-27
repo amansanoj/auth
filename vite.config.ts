@@ -68,6 +68,9 @@ export default defineConfig({
     },
   ],
   optimizeDeps: { exclude: ["fumadocs-ui"] },
+  ssr: {
+    noExternal: [/^fumadocs-ui/, /^fumadocs-core/, /^@base-ui\/react/, /^@phosphor-icons\/react/],
+  },
   build: {
     // Keep the Markdown parser cacheable independently of public page edits.
     rollupOptions: {

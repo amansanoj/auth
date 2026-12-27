@@ -10,6 +10,7 @@ import {
   Input,
   Label,
   Modal,
+  PanelSkeleton,
 } from "../../components/ui";
 import { AdminLayout } from "./AdminLayout";
 
@@ -236,7 +237,7 @@ export function AdminClientsPage() {
       <div className="space-y-4">
         {status && !modalOpen && <Alert variant={status.type}>{status.text}</Alert>}
         {loading ? (
-          <output className="description">Loading OAuth clients…</output>
+          <PanelSkeleton rows={3} />
         ) : clients.length === 0 ? (
           <p className="meta">No OAuth clients registered.</p>
         ) : (

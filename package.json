@@ -6,7 +6,7 @@
   "description": "Independent identity and authorization infrastructure for the Aman Sanoj product ecosystem.",
   "scripts": {
     "dev": "bun run docs:build && vite",
-    "build": "bun run docs:build && vite build",
+    "build": "bun run docs:build && vite build && vite build --ssr src/client/entry-prerender.tsx --outDir dist/ssr && bun scripts/prerender-docs.ts",
     "docs:build": "bun scripts/build-docs.ts",
     "preview": "bunx wrangler dev",
     "deploy": "bun run build && bunx wrangler deploy",

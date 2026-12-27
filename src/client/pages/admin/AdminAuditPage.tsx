@@ -1,7 +1,7 @@
 import { CaretRight } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Timestamp } from "../../components/Account";
-import { Alert, Badge, Button, Input, Modal } from "../../components/ui";
+import { Alert, Badge, Button, Input, Modal, PanelSkeleton } from "../../components/ui";
 import { networkLabel } from "../../lib/presentation";
 import { AdminLayout } from "./AdminLayout";
 
@@ -106,7 +106,7 @@ export function AdminAuditPage() {
         </div>
 
         {loading ? (
-          <output className="description">Loading audit log…</output>
+          <PanelSkeleton rows={3} />
         ) : pageRows.length === 0 ? (
           <p className="meta">No audit events match the current filter.</p>
         ) : (

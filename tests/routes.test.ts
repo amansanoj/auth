@@ -8,9 +8,9 @@ const shell = "<main>Auth</main>";
 const env = {
   ASSETS: {
     fetch: (url: URL) =>
-      new Response(url.pathname === "/" ? shell : "missing", {
-        headers: { "Content-Type": "text/html" },
-      }),
+      url.pathname === "/"
+        ? new Response(shell, { headers: { "Content-Type": "text/html" } })
+        : new Response("missing", { status: 404 }),
   },
 } as unknown as Env;
 const app = createApp();
