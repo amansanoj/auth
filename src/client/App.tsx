@@ -205,85 +205,85 @@ function AuthenticatedApp() {
   const role = user.role ?? "user";
 
   return (
-    <DashboardShell user={user}>
-      <Routes>
-        <Route path="/" element={<OverviewPage />} />
-        <Route
-          path="/profile"
-          element={<ProfilePage user={user} onUpdated={() => void refetch()} />}
-        />
-        <Route path="/security" element={<SecurityPage />} />
-        <Route path="/sessions" element={<SessionsPage />} />
-        <Route path="/applications" element={<ApplicationsPage />} />
-        <Route path="/activity" element={<ActivityPage />} />
-        <Route
-          path="/admin"
-          element={isAdmin ? <AdminOverviewPage /> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/admin/users"
-          element={isAdmin ? <AdminUsersPage actorRole={role} /> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/admin/users/:id"
-          element={
-            isAdmin ? (
-              <AdminUserDetailPage actorId={user.id} actorRole={role} />
-            ) : (
-              <Navigate to="/" replace />
-            )
-          }
-        />
-        <Route
-          path="/admin/clients"
-          element={isAdmin ? <AdminClientsPage /> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/admin/resources"
-          element={isAdmin ? <AdminResourcesPage /> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/admin/invitations"
-          element={
-            isAdmin ? <AdminInvitationsPage actorRole={role} /> : <Navigate to="/" replace />
-          }
-        />
-        <Route
-          path="/admin/audit"
-          element={isAdmin ? <AdminAuditPage /> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/admin/settings"
-          element={isAdmin ? <AdminSettingsPage actorRole={role} /> : <Navigate to="/" replace />}
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </DashboardShell>
+    <ReauthProvider>
+      <DashboardShell user={user}>
+        <Routes>
+          <Route path="/" element={<OverviewPage />} />
+          <Route
+            path="/profile"
+            element={<ProfilePage user={user} onUpdated={() => void refetch()} />}
+          />
+          <Route path="/security" element={<SecurityPage />} />
+          <Route path="/sessions" element={<SessionsPage />} />
+          <Route path="/applications" element={<ApplicationsPage />} />
+          <Route path="/activity" element={<ActivityPage />} />
+          <Route
+            path="/admin"
+            element={isAdmin ? <AdminOverviewPage /> : <Navigate to="/" replace />}
+          />
+          <Route
+            path="/admin/users"
+            element={isAdmin ? <AdminUsersPage actorRole={role} /> : <Navigate to="/" replace />}
+          />
+          <Route
+            path="/admin/users/:id"
+            element={
+              isAdmin ? (
+                <AdminUserDetailPage actorId={user.id} actorRole={role} />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route
+            path="/admin/clients"
+            element={isAdmin ? <AdminClientsPage /> : <Navigate to="/" replace />}
+          />
+          <Route
+            path="/admin/resources"
+            element={isAdmin ? <AdminResourcesPage /> : <Navigate to="/" replace />}
+          />
+          <Route
+            path="/admin/invitations"
+            element={
+              isAdmin ? <AdminInvitationsPage actorRole={role} /> : <Navigate to="/" replace />
+            }
+          />
+          <Route
+            path="/admin/audit"
+            element={isAdmin ? <AdminAuditPage /> : <Navigate to="/" replace />}
+          />
+          <Route
+            path="/admin/settings"
+            element={isAdmin ? <AdminSettingsPage actorRole={role} /> : <Navigate to="/" replace />}
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </DashboardShell>
+    </ReauthProvider>
   );
 }
 
 export function App() {
   return (
     <BrowserRouter>
-      <ReauthProvider>
-        <Suspense fallback={<LoadingPage title="Loading page" />}>
-          <RouteMetadata />
-          <Routes>
-            <Route path="/sign-in" element={<SignInPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/verify-email" element={<VerifyEmailPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
-            <Route path="/two-factor" element={<TwoFactorPage />} />
-            <Route path="/consent" element={<ConsentPage />} />
-            <Route path="/error" element={<ErrorPage />} />
-            <Route path="/docs" element={<DocsPage />} />
-            <Route path="/docs/:slug" element={<DocsPage />} />
-            <Route path="/privacy" element={<PrivacyPage />} />
-            <Route path="/*" element={<AccountRoute />} />
-          </Routes>
-        </Suspense>
-      </ReauthProvider>
+      <Suspense fallback={<LoadingPage title="Loading page" />}>
+        <RouteMetadata />
+        <Routes>
+          <Route path="/sign-in" element={<SignInPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/two-factor" element={<TwoFactorPage />} />
+          <Route path="/consent" element={<ConsentPage />} />
+          <Route path="/error" element={<ErrorPage />} />
+          <Route path="/docs" element={<DocsPage />} />
+          <Route path="/docs/:slug" element={<DocsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/*" element={<AccountRoute />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

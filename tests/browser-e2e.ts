@@ -129,13 +129,9 @@ try {
     for (const route of ["/sign-in", "/register", "/docs", "/privacy"]) {
       await page.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle" });
       for (const theme of ["Light", "Dark"] as const) {
-        if (route === "/docs") {
-          await page.click('button[aria-label="Options"]');
-          await page.getByRole("menuitemradio", { name: theme }).click();
-          await page.keyboard.press("Escape");
-        } else {
-          await page.click(`button[aria-label="${theme} theme"]`);
-        }
+        await page.click('button[aria-label="Options"]');
+        await page.getByRole("menuitemradio", { name: theme }).click();
+        await page.keyboard.press("Escape");
         await page.waitForTimeout(100);
         const axe = await new AxeBuilder({ page }).analyze();
         const serious = axe.violations.filter(
@@ -162,12 +158,43 @@ try {
       `Expected h1 first in auth header, got ${headerChildren}`,
     );
 
-    await page.hover("a.docs-link");
+    await page.hover('header a[aria-label="Documentation"]');
     const docsDecoration = await page.evaluate(() => {
-      const el = document.querySelector("a.docs-link");
+      const el = document.querySelector('header a[aria-label="Documentation"]');
       return el ? getComputedStyle(el).textDecorationLine : "";
     });
     assert.equal(docsDecoration, "none", "Header Docs link must not have underline on hover");
+
+    // 1c. Documentation network isolation & sidebar icons proof (zero auth/account/admin requests)
+    const docsContext = await browser.newContext();
+    try {
+      const docsPage = await docsContext.newPage();
+      const blockedApiCalls: string[] = [];
+      await docsPage.route(/\/api\/(auth|account|admin)(\/|$)/, (route) => {
+        blockedApiCalls.push(route.request().url());
+        return route.abort();
+      });
+      await docsPage.goto(`${BASE_URL}/docs`, { waitUntil: "networkidle" });
+      await docsPage.locator("#nd-sidebar").waitFor();
+      const sidebarIconCount = await docsPage.locator("#nd-sidebar a svg").count();
+      assert.ok(
+        sidebarIconCount >= 13,
+        `Expected Phosphor icons on docs sidebar items, got ${sidebarIconCount}`,
+      );
+      await docsPage.goto(`${BASE_URL}/docs/oauth-oidc`, { waitUntil: "networkidle" });
+      assert.equal(
+        blockedApiCalls.length,
+        0,
+        `Docs must not issue auth/account/admin requests, saw: ${blockedApiCalls.join(", ")}`,
+      );
+      assert.equal(
+        await docsPage.locator('button[aria-label="Sign out"]').count(),
+        0,
+        "Docs must not render Sign out controls",
+      );
+    } finally {
+      await docsContext.close();
+    }
 
     await page.hover("a.form-link");
     const formLinkDecoration = await page.evaluate(() => {
@@ -210,7 +237,9 @@ try {
     if (process.env.CAPTURE_SCREENSHOTS === "1") {
       const outDir =
         "/Users/aman/.gemini/antigravity/brain/8082ebe6-8866-42c3-9c7c-c39bd115c596/screenshots";
-      await page.click('button[aria-label="Light theme"]');
+      await page.click('button[aria-label="Options"]');
+      await page.getByRole("menuitemradio", { name: "Light" }).click();
+      await page.keyboard.press("Escape");
       await page.waitForTimeout(100);
       await page.screenshot({ path: `${outDir}/v3-after-consent-light-1440.png` });
     }
@@ -279,7 +308,9 @@ try {
       const outDir =
         "/Users/aman/.gemini/antigravity/brain/8082ebe6-8866-42c3-9c7c-c39bd115c596/screenshots";
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.click('button[aria-label="Light theme"]');
+      await page.click('button[aria-label="Options"]');
+      await page.getByRole("menuitemradio", { name: "Light" }).click();
+      await page.keyboard.press("Escape");
       await page.waitForTimeout(150);
       for (const [route, name] of [
         ["/", "overview"],
@@ -299,7 +330,9 @@ try {
         await page.waitForTimeout(100);
         await page.screenshot({ path: `${outDir}/v4-after-${name}-light-1440.png` });
       }
-      await page.click('button[aria-label="Dark theme"]');
+      await page.click('button[aria-label="Options"]');
+      await page.getByRole("menuitemradio", { name: "Dark" }).click();
+      await page.keyboard.press("Escape");
       await page.waitForTimeout(150);
       for (const [route, name] of [
         ["/", "overview"],
@@ -311,7 +344,9 @@ try {
         await page.waitForTimeout(100);
         await page.screenshot({ path: `${outDir}/v4-after-${name}-dark-1440.png` });
       }
-      await page.click('button[aria-label="Light theme"]');
+      await page.click('button[aria-label="Options"]');
+      await page.getByRole("menuitemradio", { name: "Light" }).click();
+      await page.keyboard.press("Escape");
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
       await page.waitForTimeout(100);

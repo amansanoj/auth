@@ -1,9 +1,11 @@
-import { BookOpen } from "@phosphor-icons/react";
+import { BookOpen, GithubLogo } from "@phosphor-icons/react";
+import { RootProvider } from "fumadocs-ui/provider/base";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { FUMADOCS_THEME_CONFIG } from "../lib/fumadocs-framework";
+import { AccountShell } from "./AccountShell";
 import { BrandLockup } from "./BrandLogo";
-import { AppDocsPage, FumadocsShell } from "./FumadocsShell";
-import { ThemeToggle } from "./ThemeToggle";
+import { OptionsThemeMenu } from "./OptionsThemeMenu";
 
 export function BrandMark() {
   return (
@@ -13,31 +15,46 @@ export function BrandMark() {
   );
 }
 
-function Frame({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="site">
-      <header className="site-head">
-        <a href="#main-content" className="skip">
-          Skip to content
-        </a>
-        <div className="frame">
-          <BrandMark />
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Link to="/docs" className="docs-link" aria-label="Docs">
-              <BookOpen size={18} aria-hidden="true" />
-              <span className="hidden sm:inline">Docs</span>
-            </Link>
-            <ThemeToggle />
-            {actions}
+    <RootProvider theme={FUMADOCS_THEME_CONFIG} search={{ enabled: false }}>
+      <div className="site">
+        <header className="site-head">
+          <a href="#main-content" className="skip">
+            Skip to content
+          </a>
+          <div className="frame">
+            <BrandMark />
+            <div className="flex items-center gap-0.5 rounded-lg bg-fd-background">
+              <Link
+                to="/docs"
+                aria-label="Documentation"
+                title="Documentation"
+                className="inline-flex size-7.5 items-center justify-center rounded-md text-fd-muted-foreground transition-colors duration-150 hover:bg-fd-accent hover:text-fd-accent-foreground"
+              >
+                <BookOpen size={16} weight="regular" aria-hidden="true" />
+              </Link>
+              <a
+                href="https://github.com/amansanoj/auth"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="GitHub"
+                title="GitHub"
+                className="inline-flex size-7.5 items-center justify-center rounded-md text-fd-muted-foreground transition-colors duration-150 hover:bg-fd-accent hover:text-fd-accent-foreground"
+              >
+                <GithubLogo size={16} weight="regular" aria-hidden="true" />
+              </a>
+              <OptionsThemeMenu />
+            </div>
           </div>
-        </div>
-      </header>
-      {children}
-      <footer className="frame site-foot">
-        <a href="https://amansanoj.com">Aman Sanoj</a>
-        <Link to="/privacy">Privacy</Link>
-      </footer>
-    </div>
+        </header>
+        {children}
+        <footer className="frame site-foot">
+          <a href="https://amansanoj.com">Aman Sanoj</a>
+          <Link to="/privacy">Privacy</Link>
+        </footer>
+      </div>
+    </RootProvider>
   );
 }
 
@@ -75,9 +92,5 @@ export function DashboardShell({
   children,
 }: { user: { name: string; email: string; role?: string }; children: ReactNode }) {
   const isStaff = user.role === "admin" || user.role === "manager";
-  return (
-    <FumadocsShell authenticated isStaff={isStaff}>
-      <AppDocsPage>{children}</AppDocsPage>
-    </FumadocsShell>
-  );
+  return <AccountShell isStaff={isStaff}>{children}</AccountShell>;
 }

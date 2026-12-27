@@ -16,38 +16,21 @@ import {
   User,
   Users,
 } from "@phosphor-icons/react";
-import { type Framework, FrameworkProvider } from "fumadocs-core/framework";
+import { FrameworkProvider } from "fumadocs-core/framework";
 import type { Node, Root } from "fumadocs-core/page-tree";
 import { DocsLayout } from "fumadocs-ui/layouts/spacious";
 import { DocsPage } from "fumadocs-ui/layouts/spacious/page";
 import { HeaderActions } from "fumadocs-ui/layouts/spacious/slots/actions";
 import { RootProvider } from "fumadocs-ui/provider/base";
-import { type ComponentProps, type ReactNode, lazy, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import pages from "../generated/docs-data.json";
+import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { authClient } from "../lib/auth-client";
+import { FUMADOCS_THEME_CONFIG, fumadocsFramework } from "../lib/fumadocs-framework";
 import { BrandLockup } from "./BrandLogo";
 import { Alert } from "./ui";
 
-const DocsSearch = lazy(() => import("../pages/public/DocsSearch"));
-
-const framework: Framework = {
-  usePathname: () => useLocation().pathname,
-  useParams: () => ({ slug: useParams().slug ?? "overview" }),
-  useRouter() {
-    const navigate = useNavigate();
-    return useMemo(() => ({ push: navigate, refresh: () => navigate(0) }), [navigate]);
-  },
-  Link: ({ href, prefetch: _, ...props }) => <Link to={href ?? "/docs"} {...props} />,
-};
-
-const docsChildren: Node[] = pages.flatMap(({ title, url, section }) => [
-  ...(section ? [{ type: "separator" as const, name: section }] : []),
-  { type: "page" as const, name: title, url },
-]);
-
-function buildAppChildren(isStaff: boolean): Node[] {
-  const nodes: Node[] = [
+function buildAccountTree(isStaff: boolean): Root {
+  const children: Node[] = [
     { type: "separator", name: "Account" },
     { type: "page", name: "Overview", url: "/", icon: <House size={16} weight="regular" /> },
     { type: "page", name: "Profile", url: "/profile", icon: <User size={16} weight="regular" /> },
@@ -79,7 +62,7 @@ function buildAppChildren(isStaff: boolean): Node[] {
   ];
 
   if (isStaff) {
-    nodes.push(
+    children.push(
       { type: "separator", name: "Administration" },
       {
         type: "page",
@@ -126,15 +109,13 @@ function buildAppChildren(isStaff: boolean): Node[] {
     );
   }
 
-  return nodes;
+  return { name: "Auth", children };
 }
 
-export function FumadocsShell({
-  authenticated,
+export function AccountShell({
   isStaff = false,
   children,
 }: {
-  authenticated: boolean;
   isStaff?: boolean;
   children: ReactNode;
 }) {
@@ -155,38 +136,9 @@ export function FumadocsShell({
     }
   }
 
-  const tree: Root = useMemo(() => {
-    if (!authenticated) {
-      return {
-        name: "Auth",
-        children: docsChildren,
-      };
-    }
-    return {
-      name: "Auth",
-      children: [
-        {
-          type: "folder",
-          name: "Account",
-          description: "Identity, security, and administration",
-          icon: <User size={16} weight="regular" />,
-          root: true,
-          defaultOpen: true,
-          children: buildAppChildren(isStaff),
-        },
-        {
-          type: "folder",
-          name: "Documentation",
-          description: "Guides, OAuth, and MCP specs",
-          icon: <BookOpen size={16} weight="regular" />,
-          root: true,
-          children: docsChildren,
-        },
-      ],
-    };
-  }, [authenticated, isStaff]);
+  const tree = useMemo(() => buildAccountTree(isStaff), [isStaff]);
 
-  const AuthHeaderActions = ({ className, ...props }: ComponentProps<"div">) => (
+  const AccountHeaderActions = ({ className, ...props }: ComponentProps<"div">) => (
     <div className={`flex items-center gap-0.5 ${className ?? ""}`} {...props}>
       <HeaderActions />
       <button
@@ -204,24 +156,22 @@ export function FumadocsShell({
   );
 
   return (
-    <FrameworkProvider {...framework}>
-      <RootProvider
-        theme={{
-          enabled: true,
-          attribute: "class",
-          defaultTheme: "system",
-          enableSystem: true,
-          scriptProps: { type: "application/json" },
-        }}
-        search={{ SearchDialog: DocsSearch }}
-      >
+    <FrameworkProvider {...fumadocsFramework}>
+      <RootProvider theme={FUMADOCS_THEME_CONFIG} search={{ enabled: false }}>
         <DocsLayout
           tree={tree}
           nav={{
             title: <BrandLockup />,
-            url: authenticated ? "/" : "/docs",
+            url: "/",
           }}
           links={[
+            {
+              type: "icon",
+              label: "Documentation",
+              text: "Docs",
+              icon: <BookOpen size={16} weight="regular" />,
+              url: "/docs",
+            },
             {
               type: "icon",
               label: "GitHub",
@@ -231,7 +181,7 @@ export function FumadocsShell({
               external: true,
             },
           ]}
-          slots={authenticated ? { actions: AuthHeaderActions } : undefined}
+          slots={{ actions: AccountHeaderActions }}
         >
           {failed && (
             <div className="px-4 pt-4 md:px-8">
@@ -240,23 +190,17 @@ export function FumadocsShell({
               </Alert>
             </div>
           )}
-          {children}
+          <DocsPage
+            full
+            breadcrumb={{ enabled: false }}
+            footer={{ enabled: false }}
+            tableOfContent={{ enabled: false }}
+            tableOfContentPopover={{ enabled: false }}
+          >
+            <div className="account-content">{children}</div>
+          </DocsPage>
         </DocsLayout>
       </RootProvider>
     </FrameworkProvider>
-  );
-}
-
-export function AppDocsPage({ children }: { children: ReactNode }) {
-  return (
-    <DocsPage
-      full
-      breadcrumb={{ enabled: false }}
-      footer={{ enabled: false }}
-      tableOfContent={{ enabled: false }}
-      tableOfContentPopover={{ enabled: false }}
-    >
-      <div className="account-content">{children}</div>
-    </DocsPage>
   );
 }
