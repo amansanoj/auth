@@ -129,9 +129,13 @@ try {
     for (const route of ["/sign-in", "/register", "/docs", "/privacy"]) {
       await page.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle" });
       for (const theme of ["Light", "Dark"] as const) {
-        await page.click('button[aria-label="Options"]');
-        await page.getByRole("menuitemradio", { name: theme }).click();
-        await page.keyboard.press("Escape");
+        if (route === "/docs") {
+          await page.click(`button[aria-label="${theme}"]`);
+        } else {
+          await page.click('button[aria-label="Options"]');
+          await page.getByRole("menuitemradio", { name: theme }).click();
+          await page.keyboard.press("Escape");
+        }
         await page.waitForTimeout(100);
         const axe = await new AxeBuilder({ page }).analyze();
         const serious = axe.violations.filter(
@@ -210,7 +214,7 @@ try {
           !bodyText.includes("Loading page") && !bodyText.includes("Checking your session"),
           `Prerendered ${docRoute} must not show loading text`,
         );
-        const heading = await noJsPage.locator("article h1").innerText();
+        const heading = await noJsPage.locator("#nd-page h1").innerText();
         assert.ok(heading.trim().length > 0, `Expected prerendered h1 on ${docRoute}`);
         const iconCount = await noJsPage.locator("#nd-sidebar a svg").count();
         assert.ok(iconCount >= 13, `Expected prerendered sidebar icons on ${docRoute}`);
@@ -331,9 +335,7 @@ try {
       const outDir =
         "/Users/aman/.gemini/antigravity/brain/8082ebe6-8866-42c3-9c7c-c39bd115c596/screenshots";
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.click('button[aria-label="Options"]');
-      await page.getByRole("menuitemradio", { name: "Light" }).click();
-      await page.keyboard.press("Escape");
+      await page.click('button[aria-label="Light"]');
       await page.waitForTimeout(150);
       for (const [route, name] of [
         ["/", "overview"],
@@ -353,9 +355,7 @@ try {
         await page.waitForTimeout(100);
         await page.screenshot({ path: `${outDir}/v4-after-${name}-light-1440.png` });
       }
-      await page.click('button[aria-label="Options"]');
-      await page.getByRole("menuitemradio", { name: "Dark" }).click();
-      await page.keyboard.press("Escape");
+      await page.click('button[aria-label="Dark"]');
       await page.waitForTimeout(150);
       for (const [route, name] of [
         ["/", "overview"],
@@ -367,9 +367,7 @@ try {
         await page.waitForTimeout(100);
         await page.screenshot({ path: `${outDir}/v4-after-${name}-dark-1440.png` });
       }
-      await page.click('button[aria-label="Options"]');
-      await page.getByRole("menuitemradio", { name: "Light" }).click();
-      await page.keyboard.press("Escape");
+      await page.click('button[aria-label="Light"]');
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
       await page.waitForTimeout(100);
@@ -454,9 +452,9 @@ try {
     await page.setViewportSize({ width: 375, height: 812 });
     const menu = page.getByRole("button", { name: "Open Sidebar" });
     await menu.press("Enter");
-    await page.locator("#nd-sidebar-mobile").waitFor();
+    await page.locator("#nd-mobile-sidebar").waitFor();
     await page.keyboard.press("Escape");
-    await page.locator("#nd-sidebar-mobile").waitFor({ state: "hidden" });
+    await page.locator("#nd-mobile-sidebar").waitFor({ state: "hidden" });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE_URL}/applications`);
     await page.getByText("Parts E2E App", { exact: true }).waitFor();

@@ -1,7 +1,7 @@
 @import "@amansanoj/brand/globals.css";
 @import "tailwindcss";
 @import "fumadocs-ui/css/neutral.css";
-@import "fumadocs-ui/css/generated/spacious.css";
+@import "fumadocs-ui/css/generated/glass.css";
 @import "fumadocs-ui/css/preset.css";
 
 @theme {
@@ -183,7 +183,7 @@
 
 /* Brand taxonomy and reading markers. Blue stays reserved for actions. */
 #nd-sidebar p,
-#nd-sidebar-mobile p,
+#nd-mobile-sidebar p,
 .prose :is(ul, ol) > li::marker {
   color: var(--brand-gold-ink);
 }

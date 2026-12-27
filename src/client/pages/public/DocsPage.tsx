@@ -18,7 +18,7 @@ import {
 } from "@phosphor-icons/react";
 import { FrameworkProvider } from "fumadocs-core/framework";
 import type { Root } from "fumadocs-core/page-tree";
-import { DocsLayout } from "fumadocs-ui/layouts/spacious";
+import { DocsLayout } from "fumadocs-ui/layouts/glass";
 import {
   DocsPage as Article,
   DocsBody,
@@ -27,7 +27,7 @@ import {
   EditOnGitHub,
   MarkdownCopyButton,
   ViewOptionsPopover,
-} from "fumadocs-ui/layouts/spacious/page";
+} from "fumadocs-ui/layouts/glass/page";
 import mdx from "fumadocs-ui/mdx";
 import { RootProvider } from "fumadocs-ui/provider/base";
 import { type ReactNode, lazy, useEffect } from "react";
@@ -93,6 +93,7 @@ export function DocsPage() {
       <RootProvider theme={FUMADOCS_THEME_CONFIG} search={{ SearchDialog: DocsSearch }}>
         <DocsLayout
           tree={tree}
+          themeSwitch={{ mode: "light-dark-system" }}
           nav={{
             title: <BrandLockup />,
             url: "/docs",
@@ -131,7 +132,6 @@ export function DocsPage() {
                 title: text,
                 depth: level,
               }))}
-              tableOfContent={{ style: "clerk" }}
             >
               <link rel="canonical" href={`https://auth.amansanoj.com${page.url}`} />
               <link rel="alternate" type="text/markdown" href={markdownUrl} />
@@ -172,7 +172,7 @@ export function DocsPage() {
               </footer>
             </Article>
           ) : (
-            <Article full footer={{ enabled: false }}>
+            <Article full>
               <DocsTitle>Page not found</DocsTitle>
               <Link to="/docs">Back to overview</Link>
             </Article>
