@@ -2,7 +2,7 @@ import { Key } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
-import { Alert, Button, Label } from "../../components/ui";
+import { Alert, Button, ButtonLink, Label } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 import { PasswordInput } from "./PasswordInput";
 
@@ -21,9 +21,9 @@ export function ResetPasswordPage() {
         title="Reset link unavailable"
         subtitle="This link is missing, invalid or expired."
       >
-        <Link to="/forgot-password" className="action-link">
+        <ButtonLink to="/forgot-password" className="w-full">
           Request a new reset link
-        </Link>
+        </ButtonLink>
       </AuthShell>
     );
   }
@@ -79,9 +79,9 @@ export function ResetPasswordPage() {
         {done ? (
           <div className="space-y-4">
             <Alert variant="success">Your password has been updated.</Alert>
-            <Link to="/sign-in" className="action-link">
+            <ButtonLink to="/sign-in" className="w-full">
               Sign in
-            </Link>
+            </ButtonLink>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">

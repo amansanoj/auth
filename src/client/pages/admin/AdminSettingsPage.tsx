@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Alert, Button, Input, Label, PanelSkeleton } from "../../components/ui";
+import { Alert, Button, Input, Label, PanelSkeleton, Select } from "../../components/ui";
 import { AdminLayout } from "./AdminLayout";
 
 interface SettingsResponse {
@@ -108,19 +108,18 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
             <form onSubmit={handleSave} className="max-w-lg space-y-5">
               <div className="space-y-1.5">
                 <Label htmlFor="set-reg-policy">Registration policy</Label>
-                <select
+                <Select
                   id="set-reg-policy"
                   disabled={!isAdmin || saving}
                   value={registrationPolicy}
                   onChange={(e) =>
                     setRegistrationPolicy(e.target.value as "closed" | "invite_only" | "public")
                   }
-                  className="w-full min-h-11 rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 text-sm text-[var(--text)] disabled:opacity-60"
                 >
                   <option value="closed">Closed (administrators provision accounts)</option>
                   <option value="invite_only">Invite only (email-bound token required)</option>
                   <option value="public">Public registration (verified email required)</option>
-                </select>
+                </Select>
                 {registrationPolicy === "public" && (
                   <Alert variant="warning">
                     Cloudflare Email Sending on the free plan may restrict delivery to verified

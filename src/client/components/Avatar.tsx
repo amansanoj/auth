@@ -12,7 +12,6 @@ export function Avatar({
   email,
   image,
   size = "md",
-  privileged = false,
 }: {
   name: string;
   email?: string;
@@ -26,7 +25,6 @@ export function Avatar({
     md: "size-11 text-sm",
     lg: "size-16 text-base",
   }[size];
-  const ringClass = privileged ? "avatar-ring-privileged" : "";
 
   if (image && !failed) {
     return (
@@ -34,7 +32,7 @@ export function Avatar({
         src={image}
         alt={name}
         onError={() => setFailed(true)}
-        className={`${sizeClass} ${ringClass} shrink-0 rounded-full border-2 border-[var(--brand-gold-border)] object-cover bg-fd-card`}
+        className={`${sizeClass} shrink-0 rounded-full border-2 border-[var(--brand-gold-border)] object-cover bg-fd-card`}
       />
     );
   }
@@ -42,7 +40,7 @@ export function Avatar({
   return (
     <div
       aria-hidden="true"
-      className={`${sizeClass} ${ringClass} flex shrink-0 items-center justify-center rounded-full border-2 border-[var(--brand-gold-border)] bg-fd-card font-semibold text-fd-primary`}
+      className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full border-2 border-[var(--brand-gold-border)] bg-fd-card font-semibold text-fd-primary`}
     >
       {initials(name, email)}
     </div>

@@ -488,7 +488,7 @@ export function SecurityPage() {
         )}
 
         {totpSetup && (
-          <div className="mt-4 space-y-4 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--background)] p-4">
+          <div className="mt-4 space-y-4 rounded-lg border border-fd-border bg-fd-background p-4">
             <p className="text-sm text-[var(--text)]">
               Scan the QR code with your authenticator app, or enter the setup key. Then enter the
               six-digit code below.
@@ -544,7 +544,7 @@ export function SecurityPage() {
         )}
 
         {recoveryCodes && (
-          <div className="mt-4 space-y-3 rounded-[var(--radius)] border border-[var(--secondary)]/50 bg-[var(--background)] p-4">
+          <div className="mt-4 space-y-3 rounded-lg border border-[var(--brand-gold-border)] bg-fd-background p-4">
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold text-[var(--text)]">Single-use recovery codes</p>
               <CopyButton value={recoveryCodes.join("\n")} label="Copy all" />
@@ -556,7 +556,7 @@ export function SecurityPage() {
               {recoveryCodes.map((c) => (
                 <div
                   key={c}
-                  className="rounded border border-[var(--border)] bg-[var(--muted)] px-2.5 py-1.5 text-center text-[var(--text)]"
+                  className="rounded-md border border-fd-border bg-fd-secondary px-2.5 py-1.5 text-center text-fd-foreground"
                 >
                   {c}
                 </div>
@@ -601,7 +601,7 @@ export function SecurityPage() {
               {status && <Alert variant={status.type}>{status.text}</Alert>}
               <form
                 onSubmit={handleDisableMfa}
-                className="flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-end"
+                className="flex flex-col gap-3 border-t border-fd-border pt-4 sm:flex-row sm:items-end"
               >
                 <div className="flex-1 space-y-1.5">
                   <Label htmlFor="mfa-disable-pw">Current password</Label>

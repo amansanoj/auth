@@ -9,6 +9,7 @@ import {
   Input,
   Label,
   PanelSkeleton,
+  Select,
 } from "../../components/ui";
 import { AdminLayout } from "./AdminLayout";
 
@@ -106,16 +107,16 @@ export function AdminInvitationsPage({ actorRole }: { actorRole: string }) {
           {actorRole === "admin" && (
             <div className="space-y-1.5">
               <Label htmlFor="adm-inv-role">Role</Label>
-              <select
+              <Select
                 id="adm-inv-role"
                 value={role}
                 onChange={(e) => setRole(e.target.value as "user" | "manager" | "admin")}
-                className="min-h-11 rounded-lg border border-fd-border bg-fd-background px-3 text-sm text-fd-foreground"
+                className="w-auto min-w-32"
               >
                 <option value="user">User</option>
                 <option value="manager">Manager</option>
                 <option value="admin">Admin</option>
-              </select>
+              </Select>
             </div>
           )}
           <Button type="submit" variant="outline" disabled={saving}>

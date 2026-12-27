@@ -2,7 +2,16 @@ import { CaretRight, Plus } from "@phosphor-icons/react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Avatar } from "../../components/Avatar";
-import { Alert, Badge, Button, Input, Label, Modal, PanelSkeleton } from "../../components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Input,
+  Label,
+  Modal,
+  PanelSkeleton,
+  Select,
+} from "../../components/ui";
 import { PasswordInput } from "../auth/PasswordInput";
 import { AdminLayout } from "./AdminLayout";
 
@@ -125,34 +134,34 @@ export function AdminUsersPage({ actorRole }: { actorRole: string }) {
             }}
             className="sm:flex-1"
           />
-          <select
+          <Select
             aria-label="Filter by role"
             value={roleFilter}
             onChange={(e) => {
               setOffset(0);
               setRoleFilter(e.target.value);
             }}
-            className="min-h-11 rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 text-sm text-[var(--text)]"
+            className="sm:w-36"
           >
             <option value="">All roles</option>
             <option value="admin">Admin</option>
             <option value="manager">Manager</option>
             <option value="user">User</option>
-          </select>
-          <select
+          </Select>
+          <Select
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => {
               setOffset(0);
               setStatusFilter(e.target.value);
             }}
-            className="min-h-11 rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 text-sm text-[var(--text)]"
+            className="sm:w-44"
           >
             <option value="">All statuses</option>
             <option value="active">Active</option>
             <option value="suspended">Suspended</option>
             <option value="unverified">Unverified email</option>
-          </select>
+          </Select>
         </div>
 
         {loading ? (
@@ -271,16 +280,15 @@ export function AdminUsersPage({ actorRole }: { actorRole: string }) {
           {actorRole === "admin" && (
             <div className="space-y-1.5">
               <Label htmlFor="adm-new-user-role">Role</Label>
-              <select
+              <Select
                 id="adm-new-user-role"
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as "user" | "manager" | "admin")}
-                className="w-full min-h-11 rounded-lg border border-fd-border bg-fd-background px-3 text-sm text-fd-foreground"
               >
                 <option value="user">User</option>
                 <option value="manager">Manager</option>
                 <option value="admin">Admin</option>
-              </select>
+              </Select>
             </div>
           )}
           <div className="flex justify-end gap-2">

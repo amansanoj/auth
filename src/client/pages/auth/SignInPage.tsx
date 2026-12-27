@@ -215,10 +215,10 @@ export function SignInPage() {
               <span>{passkeyLoading ? "Waiting for passkey…" : "Sign in with passkey"}</span>
             </Button>
 
-            <p className="flex items-center gap-3 text-sm text-[var(--muted-foreground)]">
-              <span className="h-px flex-1 bg-[var(--border)]" />
+            <p className="flex items-center gap-3 text-sm text-fd-muted-foreground">
+              <span className="h-px flex-1 bg-fd-border" />
               or use your email
-              <span className="h-px flex-1 bg-[var(--border)]" />
+              <span className="h-px flex-1 bg-fd-border" />
             </p>
           </>
         )}

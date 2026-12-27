@@ -2,6 +2,7 @@ import { CaretRight } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Timestamp, useAccount } from "../../components/Account";
 import { Avatar } from "../../components/Avatar";
+import { ButtonLink } from "../../components/ui";
 import { deviceLabel, eventLabel } from "../../lib/presentation";
 
 interface OverviewData {
@@ -61,9 +62,9 @@ export function OverviewPage() {
             <p className="mt-0.5 text-sm text-[var(--muted-foreground)] truncate">{user.email}</p>
           </div>
         </div>
-        <Link to="/profile" className="action-link outline">
+        <ButtonLink to="/profile" variant="outline" size="sm">
           Edit profile
-        </Link>
+        </ButtonLink>
       </header>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--muted-foreground)]">

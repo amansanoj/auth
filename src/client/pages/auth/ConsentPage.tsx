@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
-import { Badge, Button } from "../../components/ui";
+import { Badge, Button, ButtonLink } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 import { SCOPE_LABELS } from "../../lib/permissions";
 
@@ -89,9 +89,9 @@ function ConsentRequest({ search, retry }: { search: string; retry: () => void }
             Try again
           </Button>
         ) : (
-          <Link to={failure === "decision" ? "/applications" : "/"} className="action-link">
+          <ButtonLink to={failure === "decision" ? "/applications" : "/"} className="w-full">
             {failure === "decision" ? "Review applications" : "Go to your account"}
-          </Link>
+          </ButtonLink>
         )}
       </AuthShell>
     );

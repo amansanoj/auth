@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
-import { Alert, Button, Input, Label } from "../../components/ui";
+import { Alert, Button, ButtonLink, Input, Label } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 import { PasswordInput } from "./PasswordInput";
 
@@ -93,9 +93,9 @@ export function RegisterPage() {
               : "Registration is closed. If you already have an account, you can still sign in."
         }
       >
-        <Link to="/sign-in" className="action-link">
+        <ButtonLink to="/sign-in" className="w-full">
           Back to sign in
-        </Link>
+        </ButtonLink>
       </AuthShell>
     );
   }
@@ -104,9 +104,9 @@ export function RegisterPage() {
       <AuthShell title="Verify your email" subtitle="Confirm your email before signing in.">
         <div className="space-y-4">
           <Alert variant="success">Check your inbox and spam folder for a verification link.</Alert>
-          <Link to="/sign-in" className="action-link">
+          <ButtonLink to="/sign-in" className="w-full">
             Return to sign in
-          </Link>
+          </ButtonLink>
           <Link to="/verify-email" className="form-link block text-center">
             Resend verification email
           </Link>

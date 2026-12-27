@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
-import { Alert, Button, Input, Label } from "../../components/ui";
+import { Alert, Button, ButtonLink, Input, Label } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 
 export function VerifyEmailPage() {
@@ -67,9 +67,9 @@ export function VerifyEmailPage() {
   if (!token && !invalid && searchParams.has("continue")) {
     return (
       <AuthShell title="Continue to Auth" subtitle="Sign in to access your account.">
-        <Link to="/sign-in" className="action-link">
+        <ButtonLink to="/sign-in" className="w-full">
           Continue to sign in
-        </Link>
+        </ButtonLink>
       </AuthShell>
     );
   }
@@ -89,9 +89,9 @@ export function VerifyEmailPage() {
         {status === "idle" && message && <Alert variant="info">{message}</Alert>}
 
         {status === "verified" ? (
-          <Link to="/sign-in" className="action-link">
+          <ButtonLink to="/sign-in" className="w-full">
             Continue to sign in
-          </Link>
+          </ButtonLink>
         ) : (
           status !== "verifying" && (
             <form onSubmit={handleResend} className="space-y-4">

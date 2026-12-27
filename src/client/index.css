@@ -246,7 +246,7 @@
 }
 
 .frame {
-  width: min(100% - 3rem, 89.75rem);
+  width: min(100% - 2rem, var(--fd-layout-width));
   margin-inline: auto;
 }
 
@@ -375,7 +375,7 @@ dialog {
 /* Canonical Brand prose & inline form utility link behavior */
 .form-link,
 .account-content p a,
-.auth-form a:not(.action-link):not(.inline-flex) {
+.auth-form a:not([class*="rounded-md"]) {
   color: var(--primary);
   text-decoration: underline;
   text-decoration-color: color-mix(in oklch, var(--primary) 35%, transparent);
@@ -385,50 +385,9 @@ dialog {
 
 .form-link:hover,
 .account-content p a:hover,
-.auth-form a:not(.action-link):not(.inline-flex):hover {
+.auth-form a:not([class*="rounded-md"]):hover {
   text-decoration-color: var(--secondary);
   text-decoration-thickness: 2px;
-}
-
-.action-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  background: var(--color-fd-primary);
-  color: var(--color-fd-primary-foreground);
-  font-size: 0.875rem;
-  font-weight: 500;
-  min-height: 2.375rem;
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.875rem;
-  text-decoration: none;
-  transition: background-color 150ms var(--ease-brand), color 150ms var(--ease-brand), opacity 150ms
-    var(--ease-brand);
-}
-
-.action-link.outline {
-  background: var(--color-fd-background);
-  border: 1px solid var(--color-fd-border);
-  color: var(--color-fd-foreground);
-}
-
-.action-link.outline:hover {
-  background: var(--color-fd-accent);
-  color: var(--color-fd-accent-foreground);
-}
-
-.action-link:focus-visible {
-  outline: 2px solid var(--color-fd-ring);
-  outline-offset: 2px;
-}
-
-.action-link:not(.outline):hover {
-  opacity: 0.9;
-}
-
-.avatar-ring-privileged {
-  box-shadow: 0 0 0 2px var(--color-fd-background), 0 0 0 4.5px var(--brand-gold-border);
 }
 
 .account-content {
@@ -451,9 +410,9 @@ dialog {
 /* Grouped-list panel surfaces */
 @layer components {
   .panel {
-    background: var(--card);
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius);
+    background: var(--color-fd-card);
+    border: 1px solid var(--color-fd-border);
+    border-radius: 0.75rem;
     overflow: hidden;
   }
 
@@ -467,7 +426,7 @@ dialog {
 
   .panel-row + .panel-row,
   .panel > li + li {
-    border-top: 1px solid var(--hairline);
+    border-top: 1px solid var(--color-fd-border);
   }
 
   .panel-link {
@@ -485,26 +444,26 @@ dialog {
   }
 
   .panel-link:hover {
-    background: color-mix(in oklch, var(--muted) 75%, transparent);
+    background: color-mix(in oklch, var(--color-fd-secondary) 70%, transparent);
     text-decoration: none;
   }
 
   .panel-link:focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--color-fd-ring);
     outline-offset: -2px;
-    background: color-mix(in oklch, var(--muted) 60%, transparent);
+    background: color-mix(in oklch, var(--color-fd-secondary) 55%, transparent);
   }
 
   .scope-chip {
     display: inline-flex;
     align-items: center;
     padding: 0.125rem 0.5rem;
-    border-radius: 0.25rem;
-    border: 1px solid var(--hairline);
-    background: var(--muted);
+    border-radius: 0.375rem;
+    border: 1px solid var(--color-fd-border);
+    background: var(--color-fd-secondary);
     font-family: var(--font-mono);
     font-size: 0.75rem;
-    color: var(--text);
+    color: var(--color-fd-foreground);
   }
 
   .status-dot {
@@ -567,18 +526,6 @@ dialog {
   border-left: 1px solid var(--hairline);
 }
 
-.account-content input,
-.auth-form input,
-.account-content select,
-.account-content textarea {
-  font-size: 0.9375rem;
-  border-color: var(--input);
-}
-
-.account-content input:disabled {
-  cursor: not-allowed;
-}
-
 button:enabled {
   cursor: pointer;
 }
@@ -591,28 +538,13 @@ body:has(dialog:modal) {
   overflow: hidden;
 }
 
-dialog:modal {
-  border-radius: calc(var(--radius) * 1.5);
-  padding: 1.5rem;
-}
-
 @media (max-width: 47.999rem) {
   .frame {
     width: calc(100% - 2rem);
   }
-  .account-grid {
-    display: block;
-    padding-block: 1rem 2.5rem;
-  }
-  .account-grid nav {
-    position: static;
-    margin: 0 0 1.25rem;
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid var(--hairline);
-  }
   .site-head .frame,
   .site-foot {
-    min-height: 3.75rem;
+    min-height: 3.5rem;
   }
 }
 
@@ -756,10 +688,6 @@ code.meta,
   }
 }
 
-.auth-form .action-link {
-  width: 100%;
-}
-
 .form-link {
   font-size: 0.875rem;
   font-weight: 500;
@@ -771,9 +699,9 @@ code.meta,
   gap: 1rem;
   padding: 1.125rem 1.25rem;
   margin-top: 1rem;
-  background: var(--card);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius);
+  background: var(--color-fd-card);
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.75rem;
 }
 
 .summary-grid dt {

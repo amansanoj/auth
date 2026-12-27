@@ -1,7 +1,7 @@
 import { CaretRight } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Timestamp } from "../../components/Account";
-import { Alert, Badge, Button, Input, Modal, PanelSkeleton } from "../../components/ui";
+import { Alert, Badge, Button, Input, Modal, PanelSkeleton, Select } from "../../components/ui";
 import { networkLabel } from "../../lib/presentation";
 import { AdminLayout } from "./AdminLayout";
 
@@ -86,14 +86,14 @@ export function AdminAuditPage() {
             }}
             className="sm:flex-1"
           />
-          <select
+          <Select
             aria-label="Filter by target type"
             value={targetType}
             onChange={(e) => {
               setOffset(0);
               setTargetType(e.target.value);
             }}
-            className="min-h-11 rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 text-sm text-[var(--text)]"
+            className="sm:w-48"
           >
             <option value="">All targets</option>
             <option value="user">Users</option>
@@ -102,7 +102,7 @@ export function AdminAuditPage() {
             <option value="invitation">Invitations</option>
             <option value="platform_setting">Settings</option>
             <option value="audit_log">Audit exports</option>
-          </select>
+          </Select>
         </div>
 
         {loading ? (

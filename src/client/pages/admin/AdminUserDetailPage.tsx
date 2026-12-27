@@ -11,6 +11,7 @@ import {
   Input,
   Label,
   PanelSkeleton,
+  Select,
 } from "../../components/ui";
 import { deviceLabel, eventLabel, networkLabel } from "../../lib/presentation";
 import { AdminLayout } from "./AdminLayout";
@@ -222,16 +223,15 @@ export function AdminUserDetailPage({
                   {actorRole === "admin" && (
                     <div className="space-y-1.5">
                       <Label htmlFor="adm-usr-role">Role</Label>
-                      <select
+                      <Select
                         id="adm-usr-role"
                         value={role}
                         onChange={(e) => setRole(e.target.value)}
-                        className="w-full min-h-11 rounded-lg border border-fd-border bg-fd-background px-3 text-sm text-fd-foreground"
                       >
                         <option value="user">User</option>
                         <option value="manager">Manager</option>
                         <option value="admin">Admin</option>
-                      </select>
+                      </Select>
                     </div>
                   )}
                   <Button type="submit" size="sm" disabled={saving}>

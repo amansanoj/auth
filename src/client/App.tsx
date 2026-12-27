@@ -10,7 +10,7 @@ import {
 } from "react-router-dom";
 import { AuthShell, DashboardShell } from "./components/Layout";
 import { ReauthProvider } from "./components/ReauthProvider";
-import { Alert, Button, PanelSkeleton } from "./components/ui";
+import { Alert, Button, ButtonLink, PanelSkeleton } from "./components/ui";
 import { authClient } from "./lib/auth-client";
 import { ConsentPage } from "./pages/auth/ConsentPage";
 import { ErrorPage } from "./pages/auth/ErrorPage";
@@ -133,12 +133,12 @@ function AccountRoute() {
     return (
       <AuthShell title="Page not found" subtitle="Check the address or choose another page.">
         <div className="grid gap-3">
-          <Link to="/" className="action-link">
+          <ButtonLink to="/" className="w-full">
             Back to overview
-          </Link>
-          <Link to="/docs" className="action-link outline">
+          </ButtonLink>
+          <ButtonLink to="/docs" variant="outline" className="w-full">
             Browse documentation
-          </Link>
+          </ButtonLink>
         </div>
       </AuthShell>
     );

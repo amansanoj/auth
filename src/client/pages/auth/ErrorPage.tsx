@@ -1,5 +1,6 @@
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { AuthShell } from "../../components/Layout";
+import { ButtonLink } from "../../components/ui";
 
 export function ErrorPage() {
   const [params] = useSearchParams();
@@ -13,9 +14,9 @@ export function ErrorPage() {
           : "This request may have expired. Return to the application and start again."
       }
     >
-      <Link to="/sign-in" className="action-link">
+      <ButtonLink to="/sign-in" className="w-full">
         Back to sign in
-      </Link>
+      </ButtonLink>
     </AuthShell>
   );
 }

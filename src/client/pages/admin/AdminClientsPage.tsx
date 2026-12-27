@@ -11,6 +11,8 @@ import {
   Label,
   Modal,
   PanelSkeleton,
+  Select,
+  Textarea,
 } from "../../components/ui";
 import { AdminLayout } from "./AdminLayout";
 
@@ -362,29 +364,28 @@ export function AdminClientsPage() {
           {!editing && (
             <div className="space-y-1.5">
               <Label htmlFor="cli-type">Client type</Label>
-              <select
+              <Select
                 id="cli-type"
                 value={clientType}
                 onChange={(e) => setClientType(e.target.value as "confidential" | "public")}
-                className="w-full min-h-11 rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 text-sm text-[var(--text)]"
               >
                 <option value="confidential">Confidential (server-side)</option>
                 <option value="public">Public (SPA / CLI / MCP)</option>
-              </select>
+              </Select>
             </div>
           )}
           <div className="space-y-1.5">
             <Label htmlFor="cli-redirects" hint="One URL per line">
               Redirect URIs
             </Label>
-            <textarea
+            <Textarea
               id="cli-redirects"
               rows={3}
               required
               value={redirectUris}
               onChange={(e) => setRedirectUris(e.target.value)}
               placeholder="https://parts.amansanoj.com/api/auth/callback"
-              className="w-full rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] p-3 font-mono text-xs text-[var(--text)]"
+              className="font-mono text-xs"
             />
           </div>
           <div className="space-y-1.5">

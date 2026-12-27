@@ -9,7 +9,7 @@ export function PrivacyPage() {
     <PublicShell>
       <article className="mx-auto w-full max-w-[70ch] space-y-8 leading-[1.65]">
         <link rel="canonical" href="https://auth.amansanoj.com/privacy" />
-        <header className="space-y-3 border-b border-[var(--border)] pb-6">
+        <header className="space-y-3 border-b border-fd-border pb-6">
           <h1 className="text-[2rem] font-bold leading-[1.2]">Privacy policy</h1>
           <p>{policy.intro}</p>
         </header>
@@ -29,7 +29,7 @@ export function PrivacyPage() {
             ))}
           </section>
         ))}
-        <p className="border-t border-[var(--border)] pt-5">
+        <p className="border-t border-fd-border pt-5">
           To export your data or delete your account, open{" "}
           <Link
             to="/profile"
