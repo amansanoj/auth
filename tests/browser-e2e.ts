@@ -128,8 +128,14 @@ try {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const route of ["/sign-in", "/register", "/docs", "/privacy"]) {
       await page.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle" });
-      for (const theme of ["Light theme", "Dark theme"]) {
-        await page.click(`button[aria-label="${theme}"]`);
+      for (const theme of ["Light", "Dark"] as const) {
+        if (route === "/docs") {
+          await page.click('button[aria-label="Options"]');
+          await page.getByRole("menuitemradio", { name: theme }).click();
+          await page.keyboard.press("Escape");
+        } else {
+          await page.click(`button[aria-label="${theme} theme"]`);
+        }
         await page.waitForTimeout(100);
         const axe = await new AxeBuilder({ page }).analyze();
         const serious = axe.violations.filter(

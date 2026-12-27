@@ -7,6 +7,7 @@ import {
   Devices,
   EnvelopeSimple,
   GearSix,
+  GithubLogo,
   House,
   Key,
   ShieldCheck,
@@ -19,14 +20,14 @@ import { type Framework, FrameworkProvider } from "fumadocs-core/framework";
 import type { Node, Root } from "fumadocs-core/page-tree";
 import { DocsLayout } from "fumadocs-ui/layouts/spacious";
 import { DocsPage } from "fumadocs-ui/layouts/spacious/page";
+import { HeaderActions } from "fumadocs-ui/layouts/spacious/slots/actions";
 import { RootProvider } from "fumadocs-ui/provider/base";
-import { type ReactNode, lazy, useMemo, useState, useSyncExternalStore } from "react";
+import { type ComponentProps, type ReactNode, lazy, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import pages from "../generated/docs-data.json";
 import { authClient } from "../lib/auth-client";
 import { BrandLockup } from "./BrandLogo";
-import { ThemeToggle } from "./ThemeToggle";
-import { Alert, Button } from "./ui";
+import { Alert } from "./ui";
 
 const DocsSearch = lazy(() => import("../pages/public/DocsSearch"));
 
@@ -128,12 +129,6 @@ function buildAppChildren(isStaff: boolean): Node[] {
   return nodes;
 }
 
-const mobileQuery = window.matchMedia("(width < 48rem)");
-function subscribeMobile(listener: () => void) {
-  mobileQuery.addEventListener("change", listener);
-  return () => mobileQuery.removeEventListener("change", listener);
-}
-
 export function FumadocsShell({
   authenticated,
   isStaff = false,
@@ -143,7 +138,6 @@ export function FumadocsShell({
   isStaff?: boolean;
   children: ReactNode;
 }) {
-  const compact = useSyncExternalStore(subscribeMobile, () => mobileQuery.matches);
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -192,49 +186,52 @@ export function FumadocsShell({
     };
   }, [authenticated, isStaff]);
 
-  const signOutButton = authenticated ? (
-    <Button
-      type="button"
-      size="sm"
-      variant="ghost"
-      onClick={signOut}
-      disabled={leaving}
-      aria-label="Sign out"
-    >
-      <SignOut aria-hidden="true" size={16} />
-      <span className="hidden sm:inline">{leaving ? "Signing out…" : "Sign out"}</span>
-    </Button>
-  ) : null;
-
-  const DesktopActions = () => (
-    <div className="ms-auto flex items-center gap-2">
-      <ThemeToggle />
-      {signOutButton}
+  const AuthHeaderActions = ({ className, ...props }: ComponentProps<"div">) => (
+    <div className={`flex items-center gap-0.5 ${className ?? ""}`} {...props}>
+      <HeaderActions />
+      <button
+        type="button"
+        onClick={signOut}
+        disabled={leaving}
+        aria-label="Sign out"
+        title="Sign out"
+        className="inline-flex size-7.5 items-center justify-center rounded-md text-fd-muted-foreground transition-colors duration-150 hover:bg-fd-accent hover:text-fd-accent-foreground disabled:opacity-50 cursor-pointer"
+      >
+        <SignOut size={16} weight="regular" aria-hidden="true" />
+        <span className="sr-only">{leaving ? "Signing out…" : "Sign out"}</span>
+      </button>
     </div>
   );
 
   return (
     <FrameworkProvider {...framework}>
-      <RootProvider theme={{ enabled: false }} search={{ SearchDialog: DocsSearch }}>
+      <RootProvider
+        theme={{
+          enabled: true,
+          attribute: "class",
+          defaultTheme: "system",
+          enableSystem: true,
+          scriptProps: { type: "application/json" },
+        }}
+        search={{ SearchDialog: DocsSearch }}
+      >
         <DocsLayout
           tree={tree}
-          themeSwitch={{ enabled: false }}
           nav={{
-            title: ({ className }) => (
-              <>
-                <Link to={authenticated ? "/" : "/docs"} className={className}>
-                  <BrandLockup />
-                </Link>
-                {compact && (
-                  <div className="ms-auto flex items-center gap-1.5">
-                    <ThemeToggle />
-                    {signOutButton}
-                  </div>
-                )}
-              </>
-            ),
+            title: <BrandLockup />,
+            url: authenticated ? "/" : "/docs",
           }}
-          slots={{ actions: compact ? () => null : DesktopActions }}
+          links={[
+            {
+              type: "icon",
+              label: "GitHub",
+              text: "GitHub",
+              icon: <GithubLogo size={16} weight="regular" />,
+              url: "https://github.com/amansanoj/auth",
+              external: true,
+            },
+          ]}
+          slots={authenticated ? { actions: AuthHeaderActions } : undefined}
         >
           {failed && (
             <div className="px-4 pt-4 md:px-8">
