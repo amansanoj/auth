@@ -86,7 +86,10 @@ export function AdminInvitationsPage({ actorRole }: { actorRole: string }) {
   };
 
   return (
-    <AdminLayout>
+    <AdminLayout
+      title="Invitations"
+      description="Issue and revoke email-bound registration invitations."
+    >
       <div className="space-y-6">
         {status && <Alert variant={status.type}>{status.text}</Alert>}
         <form

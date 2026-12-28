@@ -89,6 +89,12 @@ let consentId = "";
 try {
   await waitForServer(`${BASE_URL}/health`);
 
+  // Clean up any leftover E2E rows from prior runs so captured bones match a clean state.
+  await platform.env.DB.prepare("DELETE FROM invitation WHERE email LIKE '%@example.com'").run();
+  await platform.env.DB.prepare(
+    "DELETE FROM audit_log WHERE actor_email LIKE '%@example.com'",
+  ).run();
+
   const signupRes = await fetch(`${BASE_URL}/api/auth/sign-up/email`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: BASE_URL },

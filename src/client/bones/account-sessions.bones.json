@@ -2,14 +2,14 @@
   "breakpoints": {
     "375": {
       "name": "account-sessions",
-      "viewportWidth": 312,
-      "width": 312,
+      "viewportWidth": 343,
+      "width": 343,
       "height": 129,
       "bones": [
         [
           0,
           0,
-          30.1282,
+          27.4052,
           23,
           8
         ],
@@ -22,9 +22,9 @@
           true
         ],
         [
-          0.3205,
+          0.2915,
           36,
-          99.359,
+          99.4169,
           92,
           8
         ]
@@ -91,5 +91,5 @@
       ]
     }
   },
-  "_hash": "ac44d122a3fa65e31d6207c52ee2744a"
+  "_hash": "29b8056b24e100833690047e248dad91"
 }

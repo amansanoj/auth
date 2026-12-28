@@ -4,8 +4,8 @@ import "../bones/registry";
 configureBoneyard({
   color: "#e6e6e6",
   shimmerColor: "#f2f2f2",
-  darkColor: "#1a1a1a",
-  darkShimmerColor: "#262626",
+  darkColor: "#1d1d21",
+  darkShimmerColor: "#2c2c32",
   animate: "shimmer",
   transition: 200,
   select: "viewport",

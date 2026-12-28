@@ -22,7 +22,7 @@ import type { Node, Root } from "fumadocs-core/page-tree";
 import { DocsLayout, useGlassLayout } from "fumadocs-ui/layouts/glass";
 import { RootProvider } from "fumadocs-ui/provider/base";
 import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { authClient } from "../lib/auth-client";
 import { FUMADOCS_THEME_CONFIG, fumadocsFramework } from "../lib/fumadocs-framework";
 import { BrandIcon } from "./BrandIcon";
@@ -147,9 +147,12 @@ export function AccountShell({
 
     return (
       <div
-        className={`sticky flex flex-row justify-end gap-2 [grid-area:left-margin/left-margin/right/right] z-20 px-4 md:top-0 md:pt-2 md:px-2 md:h-(--fd-header-height) md:layout:[--fd-header-height:--spacing(12)] md:bg-linear-to-b md:from-fd-background max-md:bottom-0 max-md:mt-auto max-md:h-16 max-md:pb-4 max-md:bg-linear-to-t max-md:from-fd-background ${className ?? ""}`}
+        className={`sticky top-0 z-20 flex flex-row items-center justify-between gap-2 [grid-area:left-margin/left-margin/right/right] h-14 px-4 border-b border-fd-border bg-fd-background/90 backdrop-blur-md max-md:self-start md:justify-end md:pt-2 md:px-2 md:h-(--fd-header-height) md:layout:[--fd-header-height:--spacing(12)] md:border-b-0 md:bg-transparent md:backdrop-blur-none md:bg-linear-to-b md:from-fd-background ${className ?? ""}`}
         {...props}
       >
+        <Link to="/" className="brand-lockup md:hidden">
+          <BrandLockup />
+        </Link>
         {sidebar.collapsible && sidebar.collapsed && (
           <button
             type="button"
@@ -162,32 +165,34 @@ export function AccountShell({
             <SidebarSimple size={16} weight="regular" aria-hidden="true" />
           </button>
         )}
-        {slots.themeSwitch && (
-          <slots.themeSwitch className={`${glassPill} shrink-0 px-1.5 max-md:hidden`} />
-        )}
-        <button
-          type="button"
-          onClick={signOut}
-          disabled={leaving}
-          aria-label="Sign out"
-          title="Sign out"
-          className={`inline-flex size-12 md:size-10 shrink-0 items-center justify-center transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground disabled:opacity-50 cursor-pointer ${glassPill}`}
-        >
-          <SignOut size={16} weight="regular" aria-hidden="true" />
-          <span className="sr-only">{leaving ? "Signing out…" : "Sign out"}</span>
-        </button>
-        <Drawer.Trigger
-          handle={slots.sidebar.drawerHandle}
-          render={(triggerProps, { open }) => (
-            <button
-              {...triggerProps}
-              className={`inline-flex size-12 shrink-0 items-center justify-center transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground md:hidden cursor-pointer ${glassPill}`}
-              aria-label={open ? "Close Sidebar" : "Open Sidebar"}
-            >
-              <SidebarSimple size={18} weight="regular" aria-hidden="true" />
-            </button>
+        <div className="flex items-center gap-1.5 md:gap-2">
+          {slots.themeSwitch && (
+            <slots.themeSwitch className={`${glassPill} shrink-0 px-1.5 max-md:hidden`} />
           )}
-        />
+          <button
+            type="button"
+            onClick={signOut}
+            disabled={leaving}
+            aria-label="Sign out"
+            title="Sign out"
+            className={`inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-fd-border bg-fd-popover/80 text-fd-popover-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground disabled:opacity-50 cursor-pointer md:size-10 ${glassPill}`}
+          >
+            <SignOut size={16} weight="regular" aria-hidden="true" />
+            <span className="sr-only">{leaving ? "Signing out…" : "Sign out"}</span>
+          </button>
+          <Drawer.Trigger
+            handle={slots.sidebar.drawerHandle}
+            render={(triggerProps, { open }) => (
+              <button
+                {...triggerProps}
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-fd-border bg-fd-popover/80 text-fd-popover-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground md:hidden cursor-pointer"
+                aria-label={open ? "Close Sidebar" : "Open Sidebar"}
+              >
+                <SidebarSimple size={18} weight="regular" aria-hidden="true" />
+              </button>
+            )}
+          />
+        </div>
       </div>
     );
   };
@@ -224,7 +229,7 @@ export function AccountShell({
           <main
             id="nd-page"
             data-fd-full="true"
-            className="flex flex-col gap-2 p-6 pb-20 min-w-0 [grid-area:main] md:pt-16 md:pb-10 layout:[--fd-main-width:1200px]"
+            className="flex flex-col gap-2 px-4 pt-18 pb-10 min-w-0 [grid-area:main] md:p-6 md:pt-16 md:pb-10 layout:[--fd-main-width:1200px]"
           >
             {failed && (
               <div className="account-content pb-0">

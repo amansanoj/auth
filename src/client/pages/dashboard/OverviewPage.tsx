@@ -145,7 +145,7 @@ export function OverviewPage() {
             </section>
 
             <section className="space-y-3">
-              <h2>Access</h2>
+              <h2 className="w-fit">Access</h2>
               <div className="panel">
                 <Link to="/sessions" className="panel-link">
                   <div>
@@ -186,36 +186,38 @@ export function OverviewPage() {
         )}
       </Skeleton>
 
-      <section className="space-y-3">
-        <div className="row-head">
-          <h2>Recent activity</h2>
-          <Link className="form-link" to="/activity">
-            View all
-          </Link>
-        </div>
-        {activity.errorAlert ?? (
-          <Skeleton name="account-overview-activity" loading={activity.loading}>
-            {activity.data &&
-              (events.length > 0 ? (
-                <ul className="panel">
-                  {events.map((ev) => (
-                    <li key={ev.id} className="panel-row">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-[var(--text)]">{eventLabel(ev)}</p>
-                        <p className="meta">
-                          {ev.userAgent && `${deviceLabel(ev.userAgent)}, `}
-                          <Timestamp value={ev.createdAt} />
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="meta">No activity recorded.</p>
-              ))}
-          </Skeleton>
-        )}
-      </section>
+      {!loading && (
+        <section className="space-y-3">
+          <div className="row-head">
+            <h2>Recent activity</h2>
+            <Link className="form-link" to="/activity">
+              View all
+            </Link>
+          </div>
+          {activity.errorAlert ?? (
+            <Skeleton name="account-overview-activity" loading={activity.loading}>
+              {activity.data &&
+                (events.length > 0 ? (
+                  <ul className="panel">
+                    {events.map((ev) => (
+                      <li key={ev.id} className="panel-row">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[var(--text)]">{eventLabel(ev)}</p>
+                          <p className="meta">
+                            {ev.userAgent && `${deviceLabel(ev.userAgent)}, `}
+                            <Timestamp value={ev.createdAt} />
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="meta">No activity recorded.</p>
+                ))}
+            </Skeleton>
+          )}
+        </section>
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Drawer } from "@base-ui/react/drawer";
 import {
   BookOpen,
   BracketsCurly,
@@ -12,12 +13,13 @@ import {
   PlugsConnected,
   RocketLaunch,
   ShieldCheck,
+  SidebarSimple,
   UserCircle,
   Wrench,
 } from "@phosphor-icons/react";
 import { FrameworkProvider } from "fumadocs-core/framework";
 import type { Root } from "fumadocs-core/page-tree";
-import { DocsLayout } from "fumadocs-ui/layouts/glass";
+import { DocsLayout, useGlassLayout } from "fumadocs-ui/layouts/glass";
 import {
   DocsPage as Article,
   DocsBody,
@@ -29,7 +31,7 @@ import {
 } from "fumadocs-ui/layouts/glass/page";
 import mdx from "fumadocs-ui/mdx";
 import { RootProvider } from "fumadocs-ui/provider/base";
-import { type ReactNode, lazy, useEffect } from "react";
+import { type ComponentProps, type ReactNode, lazy, useEffect } from "react";
 import Markdown from "react-markdown";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import rehypeSlug from "rehype-slug";
@@ -65,6 +67,68 @@ const tree: Root = {
     { type: "page" as const, name: title, url, icon: docIcons[slug] },
   ]),
 };
+
+const glassPill =
+  "rounded-full bg-fd-popover/80 text-fd-popover-foreground border border-fd-border backdrop-blur-sm shadow-sm";
+
+function DocsHeader({ className, ...props }: ComponentProps<"div">) {
+  const { slots } = useGlassLayout();
+  const sidebar = slots.sidebar.use();
+
+  return (
+    <div
+      className={`sticky top-0 z-20 flex flex-row items-center justify-between gap-2 [grid-area:left-margin/left-margin/right/right] h-14 px-4 border-b border-fd-border bg-fd-background/90 backdrop-blur-md max-md:self-start md:justify-end md:pt-2 md:px-2 md:h-(--fd-header-height) md:layout:[--fd-header-height:--spacing(12)] md:border-b-0 md:bg-transparent md:backdrop-blur-none md:bg-linear-to-b md:from-fd-background ${className ?? ""}`}
+      {...props}
+    >
+      <Link to="/docs" className="brand-lockup md:hidden">
+        <BrandLockup />
+      </Link>
+      {sidebar.collapsible && sidebar.collapsed && (
+        <button
+          type="button"
+          aria-label="Show Sidebar"
+          aria-controls="nd-sidebar"
+          aria-expanded={false}
+          onClick={() => sidebar.setCollapsed(false)}
+          className={`inline-flex size-10 me-auto shrink-0 items-center justify-center transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground max-md:hidden cursor-pointer ${glassPill}`}
+        >
+          <SidebarSimple size={16} weight="regular" aria-hidden="true" />
+        </button>
+      )}
+      {slots.searchTrigger && (
+        <div className="@container flex justify-end flex-1 max-md:hidden">
+          <slots.searchTrigger.full
+            className={`${glassPill} text-fd-muted-foreground ps-3 w-full @sm:max-w-[200px]`}
+          />
+        </div>
+      )}
+      <div className="flex items-center gap-1.5 md:gap-2">
+        {slots.searchTrigger && (
+          <slots.searchTrigger.sm
+            variant="secondary"
+            size="icon"
+            className="size-9 shrink-0 rounded-lg border border-fd-border bg-fd-popover/80 text-fd-popover-foreground md:hidden"
+          />
+        )}
+        {slots.themeSwitch && (
+          <slots.themeSwitch className={`${glassPill} shrink-0 px-1.5 max-md:hidden`} />
+        )}
+        <Drawer.Trigger
+          handle={slots.sidebar.drawerHandle}
+          render={(triggerProps, { open }) => (
+            <button
+              {...triggerProps}
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-fd-border bg-fd-popover/80 text-fd-popover-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground md:hidden cursor-pointer"
+              aria-label={open ? "Close Sidebar" : "Open Sidebar"}
+            >
+              <SidebarSimple size={18} weight="regular" aria-hidden="true" />
+            </button>
+          )}
+        />
+      </div>
+    </div>
+  );
+}
 
 export function DocsPage() {
   const { slug = "overview" } = useParams();
@@ -123,6 +187,7 @@ export function DocsPage() {
               external: true,
             },
           ]}
+          slots={{ header: DocsHeader }}
         >
           {page ? (
             <Article

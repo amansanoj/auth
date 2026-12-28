@@ -61,6 +61,8 @@ export function AdminAuditPage() {
 
   return (
     <AdminLayout
+      title="Audit log"
+      description="Review immutable records of administrative actions."
       action={
         <Button
           type="button"
@@ -121,7 +123,7 @@ export function AdminAuditPage() {
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2 min-w-0">
-                          <code className="text-xs font-medium text-[var(--text)]">
+                          <code className="text-xs font-medium text-[var(--text)] break-words">
                             {entry.action}
                           </code>
                           {entry.targetLabel && (
@@ -137,9 +139,12 @@ export function AdminAuditPage() {
                           Actor: {entry.actorEmail ?? "System"}
                           {entry.actorRole ? ` (${entry.actorRole})` : ""}
                         </p>
+                        <p className="meta sm:hidden">
+                          <Timestamp value={entry.createdAt} />
+                        </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="meta">
+                        <span className="meta hidden sm:inline">
                           <Timestamp value={entry.createdAt} />
                         </span>
                         <CaretRight

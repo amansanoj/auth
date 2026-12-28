@@ -150,6 +150,8 @@ export function AdminResourcesPage() {
 
   return (
     <AdminLayout
+      title="Protected resources"
+      description="Configure APIs and MCP servers with audience-isolated scopes."
       action={
         <Button type="button" size="sm" onClick={openCreate}>
           <Plus size={16} aria-hidden="true" />

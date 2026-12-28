@@ -37,13 +37,16 @@ export function AdminOverviewPage() {
   const { data, loading, errorAlert } = useAccount<AdminOverviewData>("/api/admin/overview");
 
   return (
-    <AdminLayout>
+    <AdminLayout
+      title="Administration"
+      description="Platform overview, service status, and recent audit activity."
+    >
       {errorAlert ?? (
         <Skeleton name="admin-overview" loading={loading}>
           {data && (
             <div className="space-y-7">
               <section className="space-y-3">
-                <h2>Platform directory</h2>
+                <h2 className="w-fit">Platform directory</h2>
                 <div className="panel">
                   <Link to="/admin/users" className="panel-link">
                     <div>

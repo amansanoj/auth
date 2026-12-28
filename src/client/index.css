@@ -88,7 +88,12 @@
     background-color: var(--background);
     color: var(--text);
     font-family: var(--font-body);
-    scrollbar-gutter: stable;
+  }
+
+  @media (min-width: 48rem) and (pointer: fine) {
+    html {
+      scrollbar-gutter: stable;
+    }
   }
 
   body {
@@ -574,9 +579,24 @@ body:has(dialog:modal) {
   }
 }
 
-@media (pointer: coarse) {
-  button {
-    min-height: 44px;
+/* Fix Fumadocs glass Base UI Drawer.Portal stacking (portal wrapper is static) */
+div:has(> div > #nd-mobile-sidebar) > div {
+  z-index: 50;
+}
+
+/* Restore comfortable padding around ThemeSwitch inside the mobile drawer footer */
+#nd-mobile-sidebar [data-theme-toggle] {
+  padding: 0.25rem;
+}
+
+@media (max-width: 47.999rem) {
+  /* Clear the sticky 56px mobile top bar on Docs pages and prevent TOC dots from overlapping text */
+  #nd-page:not([data-fd-full="true"]) {
+    padding: 4.5rem 1rem 3rem;
+  }
+
+  #nd-toc {
+    display: none;
   }
 }
 

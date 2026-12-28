@@ -229,6 +229,8 @@ export function AdminClientsPage() {
 
   return (
     <AdminLayout
+      title="OAuth clients"
+      description="Register and manage applications authorized to use Auth."
       action={
         <Button type="button" size="sm" onClick={openCreate}>
           <Plus size={16} aria-hidden="true" />
@@ -261,7 +263,7 @@ export function AdminClientsPage() {
                           {cl.clientId}
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1 sm:pt-0">
                         <Button
                           type="button"
                           variant="outline"
@@ -292,7 +294,7 @@ export function AdminClientsPage() {
                         )}
                         <ConfirmButton
                           type="button"
-                          variant="ghost"
+                          variant="outline"
                           size="sm"
                           action="Revoke grants"
                           description={`Revoke all user consents and active tokens for ${cl.name ?? cl.clientId}?`}
@@ -302,7 +304,7 @@ export function AdminClientsPage() {
                         </ConfirmButton>
                         <ConfirmButton
                           type="button"
-                          variant="ghost"
+                          variant="destructive-outline"
                           size="sm"
                           action="Delete client"
                           description={`Remove ${cl.name ?? cl.clientId} and prevent it from requesting further access.`}

@@ -173,7 +173,11 @@ export function ProfilePage({
                   onChange={(e) => setName(e.target.value)}
                 />
               </div>
-              <Button type="submit" disabled={busy || !name.trim() || name.trim() === user.name}>
+              <Button
+                type="submit"
+                className="self-start sm:self-end"
+                disabled={busy || !name.trim() || name.trim() === user.name}
+              >
                 Save name
               </Button>
               {name.trim() !== user.name && (
@@ -192,9 +196,11 @@ export function ProfilePage({
           <section className="min-w-0 space-y-3">
             <h2 className="text-lg font-semibold text-[var(--text)]">Primary email</h2>
             <div className="panel">
-              <div className="panel-row">
+              <div className="panel-row flex-col items-start gap-3 sm:flex-row sm:items-center">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-[var(--text)] truncate">{user.email}</p>
+                  <p className="text-sm font-medium text-[var(--text)] break-all sm:truncate">
+                    {user.email}
+                  </p>
                   {data && (
                     <p className="meta mt-0.5 inline-flex items-center gap-1.5">
                       <span
@@ -209,6 +215,7 @@ export function ProfilePage({
                   variant="outline"
                   size="sm"
                   type="button"
+                  className="shrink-0 whitespace-nowrap"
                   aria-expanded={changingEmail}
                   onClick={() => {
                     setChangingEmail(!changingEmail);

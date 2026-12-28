@@ -93,7 +93,10 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
   };
 
   return (
-    <AdminLayout>
+    <AdminLayout
+      title="Settings"
+      description="Configure registration policy, session lifetimes, and token defaults."
+    >
       <div className="space-y-6">
         {notice && <Alert variant={notice.type}>{notice.text}</Alert>}
 
@@ -196,19 +199,19 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
               <section className="space-y-3">
                 <h2>Infrastructure & service status</h2>
                 <ul className="panel">
-                  <li className="panel-row">
+                  <li className="panel-row flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-sm text-[var(--text)]">Canonical issuer</span>
-                    <code className="text-xs text-[var(--muted-foreground)]">
+                    <code className="text-xs text-[var(--muted-foreground)] break-all sm:break-normal">
                       {data.status.issuer}
                     </code>
                   </li>
-                  <li className="panel-row">
+                  <li className="panel-row flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-sm text-[var(--text)]">Transactional email</span>
-                    <span className="meta">
+                    <span className="meta break-all sm:break-normal">
                       {data.status.emailConfigured ? data.status.emailSender : "Unavailable"}
                     </span>
                   </li>
-                  <li className="panel-row">
+                  <li className="panel-row flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-sm text-[var(--text)]">Avatar storage (R2)</span>
                     <span className="meta">
                       {data.status.avatarStorageConfigured
@@ -216,7 +219,7 @@ export function AdminSettingsPage({ actorRole }: { actorRole: string }) {
                         : "Not configured"}
                     </span>
                   </li>
-                  <li className="panel-row">
+                  <li className="panel-row flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-sm text-[var(--text)]">Environment</span>
                     <span className="meta">{data.status.environment}</span>
                   </li>

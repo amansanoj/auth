@@ -103,6 +103,8 @@ export function AdminUsersPage({ actorRole }: { actorRole: string }) {
 
   return (
     <AdminLayout
+      title="Users"
+      description="Search, provision, and manage Auth accounts."
       action={
         <Button type="button" size="sm" onClick={() => setCreating(true)}>
           <Plus size={16} aria-hidden="true" />

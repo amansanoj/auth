@@ -70,29 +70,24 @@ export function ActivityPage() {
                                 className="shrink-0 text-[var(--primary)]"
                                 aria-hidden="true"
                               />
-                              <span className="record-title truncate">
-                                {eventLabel(ev)}
-                                {ev.userAgent && (
-                                  <span className="font-normal text-[var(--muted-foreground)]">
-                                    {" "}
-                                    ({deviceLabel(ev.userAgent)})
-                                  </span>
-                                )}
-                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="record-title truncate">{eventLabel(ev)}</p>
+                                <p className="meta mt-0.5 truncate">
+                                  {ev.userAgent ? `${deviceLabel(ev.userAgent)}, ` : ""}
+                                  <time dateTime={ev.createdAt}>
+                                    {new Date(ev.createdAt).toLocaleTimeString(undefined, {
+                                      hour: "numeric",
+                                      minute: "2-digit",
+                                    })}
+                                  </time>
+                                </p>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <time className="meta" dateTime={ev.createdAt}>
-                                {new Date(ev.createdAt).toLocaleTimeString(undefined, {
-                                  hour: "numeric",
-                                  minute: "2-digit",
-                                })}
-                              </time>
-                              <CaretRight
-                                size={14}
-                                className="text-[var(--muted-foreground)] shrink-0"
-                                aria-hidden="true"
-                              />
-                            </div>
+                            <CaretRight
+                              size={14}
+                              className="text-[var(--muted-foreground)] shrink-0"
+                              aria-hidden="true"
+                            />
                           </button>
                         </li>
                       );
