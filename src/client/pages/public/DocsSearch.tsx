@@ -18,7 +18,7 @@ export default function DocsSearch(props: SharedProps) {
 
   return (
     <SearchDialog {...search} {...props}>
-      <SearchDialogOverlay className="bg-black/45 backdrop-blur-none" />
+      <SearchDialogOverlay className="bg-fd-overlay backdrop-blur-none" />
       <SearchDialogContent>
         <SearchDialogHeader>
           <SearchDialogIcon />

@@ -1,11 +1,14 @@
+import brandTokens from "@amansanoj/brand/tokens";
 import { configureBoneyard } from "boneyard-js/react";
 import "../bones/registry";
 
+const { light, dark } = brandTokens.color.hex;
+
 configureBoneyard({
-  color: "#e6e6e6",
-  shimmerColor: "#f2f2f2",
-  darkColor: "#1d1d21",
-  darkShimmerColor: "#2c2c32",
+  color: light.background["100"],
+  shimmerColor: light.background["50"],
+  darkColor: dark.background["900"],
+  darkShimmerColor: dark.background["800"],
   animate: "shimmer",
   transition: 200,
   select: "viewport",

@@ -254,7 +254,7 @@ export function Modal({
         event.preventDefault();
         onClose();
       }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-fd-border bg-fd-popover p-6 text-fd-popover-foreground shadow-lg backdrop:bg-black/50"
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-fd-border bg-fd-popover p-6 text-fd-popover-foreground shadow-lg backdrop:bg-fd-overlay"
       aria-labelledby={id}
       aria-describedby={description ? `${id}-description` : undefined}
     >

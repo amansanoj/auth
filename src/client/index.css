@@ -40,6 +40,11 @@
   --color-fd-error: var(--destructive);
   --color-fd-success: var(--success);
   --color-fd-idea: var(--secondary-800);
+  --color-fd-overlay: color-mix(in oklch, var(--background-950) 40%, transparent);
+  --color-fd-diff-remove: color-mix(in oklch, var(--destructive) 12%, transparent);
+  --color-fd-diff-remove-symbol: var(--destructive);
+  --color-fd-diff-add: color-mix(in oklch, var(--success) 12%, transparent);
+  --color-fd-diff-add-symbol: var(--success);
 
   --brand-gold-ink: var(--secondary-800);
   --brand-gold-surface: var(--secondary-50);
@@ -73,6 +78,11 @@
   --color-fd-error: var(--destructive);
   --color-fd-success: var(--success);
   --color-fd-idea: var(--secondary);
+  --color-fd-overlay: color-mix(in oklch, var(--background-950) 55%, transparent);
+  --color-fd-diff-remove: color-mix(in oklch, var(--destructive) 16%, transparent);
+  --color-fd-diff-remove-symbol: var(--destructive);
+  --color-fd-diff-add: color-mix(in oklch, var(--success) 16%, transparent);
+  --color-fd-diff-add-symbol: var(--success);
 
   --brand-gold-ink: var(--secondary);
   --brand-gold-surface: var(--secondary-950);
@@ -81,6 +91,12 @@
   --brand-gold-border: color-mix(in oklch, var(--secondary) 38%, transparent);
   --canvas: var(--background);
   --hairline: var(--color-fd-border);
+}
+
+.dark #nd-sidebar {
+  --color-fd-muted: var(--background-950);
+  --color-fd-secondary: var(--background-900);
+  --color-fd-muted-foreground: var(--text-300);
 }
 
 @layer base {

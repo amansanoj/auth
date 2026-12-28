@@ -2,6 +2,5 @@
   "breakpoints": [375, 768, 1280],
   "out": "./src/client/bones",
   "wait": 1200,
-  "color": "#e6e6e6",
   "animate": "shimmer"
 }

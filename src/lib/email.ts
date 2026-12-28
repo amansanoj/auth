@@ -1,3 +1,4 @@
+import brandTokens from "@amansanoj/brand/tokens";
 import type { EmailAddress, Env } from "../env";
 
 export const DEFAULT_EMAIL_FROM_ADDRESS = "auth@mail.amansanoj.com";
@@ -189,6 +190,7 @@ export function renderTransactionalEmail(payload: EmailPayload, origin = ORIGIN)
     note,
   ].join("\n\n");
 
+  const { light, dark } = brandTokens.color.hex;
   // One column, inline Brand colors and a table button for clients that strip CSS.
   // Both anchors carry the original URL. Only the plain-text part prints the token.
   const html = `<!doctype html>
@@ -209,25 +211,25 @@ export function renderTransactionalEmail(payload: EmailPayload, origin = ORIGIN)
   .category {letter-spacing:.06em!important}
 }
 @media (prefers-color-scheme:dark) {
-  .page {background-color:#050505!important}
-  .paper {background-color:#0d0d0d!important;border-color:#333!important}
-  .rule {border-color:#333!important}
-  .ink {color:#e6e6e6!important}
-  .quiet {color:#ccc!important}
-  .category {color:#f0a133!important;background-color:#180f02!important}
-  .link {color:#afbdd9!important}
-  .action {background-color:#afbdd9!important;color:#050505!important}
+  .page {background-color:${dark.base.background}!important}
+  .paper {background-color:${dark.background["950"]}!important;border-color:${dark.background["800"]}!important}
+  .rule {border-color:${dark.background["800"]}!important}
+  .ink {color:${dark.base.text}!important}
+  .quiet {color:${dark.text["200"]}!important}
+  .category {color:${dark.base.secondary}!important;background-color:${dark.secondary["950"]}!important}
+  .link {color:${dark.base.primary}!important}
+  .action {background-color:${dark.base.primary}!important;color:${dark.base.background}!important}
   .light-logo {display:none!important}
   .dark-logo {display:block!important;max-height:none!important}
 }
 </style>
 </head>
-<body class="page" style="margin:0;padding:0;background-color:#f2f2f2">
+<body class="page" style="margin:0;padding:0;background-color:${light.background["50"]}">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${escapeHtml(payload.preheader ?? payload.heading)}</div>
-<table ${table} class="page" width="100%" style="background-color:#f2f2f2;table-layout:fixed">
+<table ${table} class="page" width="100%" style="background-color:${light.background["50"]};table-layout:fixed">
 <tr><td class="canvas" align="center" style="padding:48px 12px">
 <!--[if mso]><table role="presentation" width="560" align="center"><tr><td><![endif]-->
-<table ${table} class="paper" width="100%" style="table-layout:fixed;max-width:560px;background-color:#fafafa;border:1px solid #e6e6e6;border-radius:12px">
+<table ${table} class="paper" width="100%" style="table-layout:fixed;max-width:560px;background-color:${light.base.background};border:1px solid ${light.background["100"]};border-radius:12px">
 <tr><td class="inset" style="padding:32px 7%">
 <table ${table} width="100%">
 <tr><td valign="middle">
@@ -235,28 +237,28 @@ export function renderTransactionalEmail(payload: EmailPayload, origin = ORIGIN)
 <td style="padding-right:10px">
 <img class="light-logo" alt="" width="32" src="${ORIGIN}/as-email.png" style="display:block;border:0;height:auto">
 <!--[if !mso]><!--><img class="dark-logo" alt="" width="32" src="${ORIGIN}/as-email-dark.png" style="display:none;max-height:0;border:0;height:auto"><!--<![endif]-->
-</td><td class="ink" style="font-family:${headingFont};font-weight:600;font-size:18px;line-height:1.3;color:#1a1a1a">Auth</td>
+</td><td class="ink" style="font-family:${headingFont};font-weight:600;font-size:18px;line-height:1.3;color:${light.base.text}">Auth</td>
 </tr></table>
 </td>
 <td align="right" valign="middle" style="padding-left:12px">
-<table ${table}><tr><td class="category" align="center" style="background-color:#fdf4e7;color:#5f3a07;padding:4px 10px;border-radius:6px;font-family:${bodyFont};font-size:12px;line-height:1.5;font-weight:500;letter-spacing:.08em;text-transform:uppercase">${escapeHtml(payload.category ?? "Account access")}</td></tr></table>
+<table ${table}><tr><td class="category" align="center" style="background-color:${light.secondary["50"]};color:${light.secondary["800"]};padding:4px 10px;border-radius:6px;font-family:${bodyFont};font-size:12px;line-height:1.5;font-weight:500;letter-spacing:.08em;text-transform:uppercase">${escapeHtml(payload.category ?? "Account access")}</td></tr></table>
 </td></tr></table>
 </td></tr>
-<tr><td class="ink inset rule" style="padding:32px 7%;font-family:${bodyFont};color:#1a1a1a;overflow-wrap:anywhere;word-wrap:break-word;border-top:1px solid #e6e6e6">
+<tr><td class="ink inset rule" style="padding:32px 7%;font-family:${bodyFont};color:${light.base.text};overflow-wrap:anywhere;word-wrap:break-word;border-top:1px solid ${light.background["100"]}">
 <h1 class="heading" style="font-family:${headingFont};font-size:28px;font-weight:600;line-height:1.2;margin:0 0 16px;letter-spacing:-.03em">${escapeHtml(payload.heading)}</h1>
 <p style="font-size:16px;line-height:1.55;margin:0">${escapeHtml(payload.body).replaceAll("\n", "<br>")}</p>
 ${
   action
-    ? `<table ${table} class="button" style="margin-top:24px"><tr><td class="action" align="center" style="background-color:#263450;border-radius:6px;mso-padding-alt:12px 20px">
-<a class="action" href="${link}" rel="noreferrer" style="display:block;background-color:#263450;color:#fafafa;padding:12px 20px;border-radius:6px;text-decoration:none;font-family:${bodyFont};font-size:16px;font-weight:600;line-height:1.4">${label}</a>
+    ? `<table ${table} class="button" style="margin-top:24px"><tr><td class="action" align="center" style="background-color:${light.base.primary};border-radius:6px;mso-padding-alt:12px 20px">
+<a class="action" href="${link}" rel="noreferrer" style="display:block;background-color:${light.base.primary};color:${light.base.background};padding:12px 20px;border-radius:6px;text-decoration:none;font-family:${bodyFont};font-size:16px;font-weight:600;line-height:1.4">${label}</a>
 </td></tr></table>
-<p class="quiet" style="font-size:14px;line-height:1.5;margin:12px 0 0;color:#4d4d4d">${expiry}</p>`
+<p class="quiet" style="font-size:14px;line-height:1.5;margin:12px 0 0;color:${light.text["700"]}">${expiry}</p>`
     : ""
 }
 </td></tr>
-<tr><td class="quiet inset rule" style="padding:24px 7% 32px;border-top:1px solid #e6e6e6;font-family:${bodyFont};font-size:14px;line-height:1.55;color:#4d4d4d">
+<tr><td class="quiet inset rule" style="padding:24px 7% 32px;border-top:1px solid ${light.background["100"]};font-family:${bodyFont};font-size:14px;line-height:1.55;color:${light.text["700"]}">
 <p style="margin:0">${escapeHtml(note)}</p>
-${action ? `<p style="margin:16px 0 0">Button not working?<br><a class="link" href="${link}" rel="noreferrer" style="color:#263450;text-decoration:underline;font-weight:500">${fallback}</a></p>` : ""}
+${action ? `<p style="margin:16px 0 0">Button not working?<br><a class="link" href="${link}" rel="noreferrer" style="color:${light.base.primary};text-decoration:underline;font-weight:500">${fallback}</a></p>` : ""}
 </td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
